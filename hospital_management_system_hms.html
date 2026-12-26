@@ -1,0 +1,2371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hospital Management System (HMS) — Clinical SaaS</title>
+  <!-- Google Fonts: Inter & Noto Sans Bengali -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans Bengali', 'system-ui', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            canvas: '#F8FAFC',
+            tealbrand: {
+              DEFAULT: '#0F766E',
+              hover: '#0D9488',
+              soft: '#F0FDFA',
+              border: '#99F6E4'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --canvas: #F8FAFC;
+      --surface: #FFFFFF;
+      --border: #E2E8F0;
+      --accent: #0F766E;
+      --accent-hover: #0D9488;
+      --accent-soft: #F0FDFA;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+    }
+
+    html, body {
+      background-color: var(--canvas);
+      color: var(--text-primary);
+      font-family: 'Inter', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Hairline card */
+    .hms-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+    }
+
+    /* Subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* Semantic Status Badges */
+    .badge-confirmed, .badge-paid {
+      background-color: #ECFDF5;
+      color: #047857;
+      border: 1px solid #A7F3D0;
+    }
+    .badge-completed, .badge-discharged {
+      background-color: #EFF6FF;
+      color: #1D4ED8;
+      border: 1px solid #BFDBFE;
+    }
+    .badge-pending, .badge-unpaid, .badge-admitted {
+      background-color: #FFFBEB;
+      color: #B45309;
+      border: 1px solid #FDE68A;
+    }
+    .badge-cancelled, .badge-error {
+      background-color: #FEF2F2;
+      color: #B91C1C;
+      border: 1px solid #FECACA;
+    }
+    .badge-outpatient, .badge-neutral {
+      background-color: #F1F5F9;
+      color: #475569;
+      border: 1px solid #E2E8F0;
+    }
+
+    /* Smooth drawer / modal transitions */
+    .fade-in {
+      animation: fadeIn 0.18s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide-in-right {
+      animation: slideInRight 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+
+    /* Input base */
+    .hms-input {
+      width: 100%;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.875rem;
+      color: #0F172A;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .hms-input:focus {
+      outline: none;
+      border-color: #0F766E;
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    }
+    .hms-input:disabled {
+      background: #F1F5F9;
+      color: #64748B;
+      cursor: not-allowed;
+    }
+
+    /* Print Media CSS: Prints ONLY the formatted Invoice */
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #printable-invoice-area, #printable-invoice-area * {
+        visibility: visible !important;
+      }
+      #printable-invoice-area {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 32px !important;
+        background: #FFFFFF !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-[#F8FAFC] text-[#0F172A] min-h-screen">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 w-full max-w-sm pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- =========================================================
+       AUTHENTICATION / LOGIN VIEW (POST /api/auth/login)
+  ========================================================== -->
+  <div id="login-view" class="min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC]">
+    <!-- Left Clinical Branding Panel (Desktop) -->
+    <div class="hidden lg:flex lg:w-[44%] bg-[#0F766E] text-white p-12 flex-col justify-between relative overflow-hidden">
+      <div class="absolute inset-0 opacity-[0.07]" style="background-image: radial-gradient(#FFFFFF 1px, transparent 1px); background-size: 24px 24px;"></div>
+      <div class="relative z-10">
+        <div class="flex items-center gap-3 mb-12">
+          <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center">
+            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 6v12M6 12h12" />
+              <rect x="3" y="3" width="18" height="18" rx="4" />
+            </svg>
+          </div>
+          <div>
+            <div class="font-semibold text-lg tracking-tight leading-none">HMS Clinical</div>
+            <div class="text-xs text-teal-100 mt-1" data-i18n="brand_sub">Hospital Management System</div>
+          </div>
+        </div>
+
+        <h1 class="text-3xl font-semibold tracking-tight leading-snug mb-4" data-i18n="login_hero_title">
+          Modern, reliable digital operations for hospitals &amp; clinics.
+        </h1>
+        <p class="text-teal-50/90 text-sm leading-relaxed max-w-md mb-10" data-i18n="login_hero_desc">
+          Centralized patient records, conflict-free doctor appointment scheduling, automated billing with printable invoices, and role-based access control.
+        </p>
+
+        <div class="space-y-4 max-w-sm">
+          <div class="flex items-start gap-3">
+            <div class="w-6 h-6 rounded-md bg-white/15 flex items-center justify-center shrink-0 mt-0.5">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <div>
+              <div class="text-sm font-medium" data-i18n="hero_f1_title">3-Tier Architecture &amp; RBAC</div>
+              <div class="text-xs text-teal-100/80" data-i18n="hero_f1_desc">Separate permissions for Admin, Doctor &amp; Staff roles.</div>
+            </div>
+          </div>
+          <div class="flex items-start gap-3">
+            <div class="w-6 h-6 rounded-md bg-white/15 flex items-center justify-center shrink-0 mt-0.5">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <div>
+              <div class="text-sm font-medium" data-i18n="hero_f2_title">Real-Time Conflict Prevention</div>
+              <div class="text-xs text-teal-100/80" data-i18n="hero_f2_desc">Prevents double-booking for the same doctor, date &amp; time.</div>
+            </div>
+          </div>
+          <div class="flex items-start gap-3">
+            <div class="w-6 h-6 rounded-md bg-white/15 flex items-center justify-center shrink-0 mt-0.5">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <div>
+              <div class="text-sm font-medium" data-i18n="hero_f3_title">Automated BDT Billing &amp; Invoices</div>
+              <div class="text-xs text-teal-100/80" data-i18n="hero_f3_desc">Instant itemized calculation with print-ready A4 invoice.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative z-10 text-xs text-teal-100/75 flex items-center justify-between pt-8 border-t border-white/15">
+        <span>POST /api/auth/login</span>
+        <span>TC-01 &amp; TC-02 Verified</span>
+      </div>
+    </div>
+
+    <!-- Right Login Form Panel -->
+    <div class="flex-1 flex flex-col justify-center items-center p-6 sm:p-10 relative">
+      <!-- Top Right Language Switcher -->
+      <div class="absolute top-6 right-6">
+        <div class="inline-flex items-center p-1 bg-white border border-[#E2E8F0] rounded-lg text-xs font-medium">
+          <button type="button" onclick="setLanguage('en')" class="lang-btn-en px-2.5 py-1 rounded-md transition">EN</button>
+          <button type="button" onclick="setLanguage('bn')" class="lang-btn-bn px-2.5 py-1 rounded-md transition">বাংলা</button>
+        </div>
+      </div>
+
+      <div class="w-full max-w-md">
+        <!-- Mobile Logo -->
+        <div class="flex lg:hidden items-center gap-2.5 mb-8">
+          <div class="w-9 h-9 rounded-xl bg-[#0F766E] text-white flex items-center justify-center">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 6v12M6 12h12"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>
+          </div>
+          <div>
+            <div class="font-semibold text-base leading-none">HMS Clinical</div>
+            <div class="text-xs text-[#64748B] mt-0.5" data-i18n="brand_sub">Hospital Management System</div>
+          </div>
+        </div>
+
+        <div class="hms-card p-7 sm:p-8">
+          <div class="mb-6">
+            <h2 class="text-xl font-semibold text-[#0F172A] tracking-tight" data-i18n="login_title">Sign in to your account</h2>
+            <p class="text-sm text-[#64748B] mt-1" data-i18n="login_subtitle">Enter your credentials to access the HMS workspace.</p>
+          </div>
+
+          <!-- Login Error Banner -->
+          <div id="login-error" class="hidden mb-4 p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-medium flex items-start gap-2">
+            <svg class="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span id="login-error-text"></span>
+          </div>
+
+          <form id="login-form" onsubmit="handleLogin(event)" novalidate class="space-y-4">
+            <div>
+              <label class="block text-xs font-medium text-[#475569] mb-1.5" for="login-username" data-i18n="username">Username</label>
+              <input id="login-username" type="text" autocomplete="username" class="hms-input" placeholder="e.g. admin" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#475569] mb-1.5" for="login-password" data-i18n="password">Password</label>
+              <input id="login-password" type="password" autocomplete="current-password" class="hms-input" placeholder="••••••••" />
+            </div>
+            <button type="submit" class="w-full bg-[#0F766E] hover:bg-[#0D9488] text-white font-medium text-sm py-2.5 rounded-lg transition flex items-center justify-center gap-2 mt-2">
+              <span data-i18n="sign_in">Sign In</span>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </button>
+          </form>
+
+          <!-- One-Click Demo Accounts -->
+          <div class="mt-6 pt-5 border-t border-[#E2E8F0]">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]" data-i18n="demo_accounts">Demo Accounts</span>
+              <span class="text-[11px] text-[#94A3B8]" data-i18n="click_to_prefill">Click to pre-fill</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="prefillDemo('admin','admin123')" class="px-2.5 py-2 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] hover:bg-[#F0FDFA] text-left transition group">
+                <div class="text-xs font-semibold text-[#0F172A] group-hover:text-[#0F766E]">Admin</div>
+                <div class="text-[10px] text-[#64748B] font-mono mt-0.5">admin</div>
+              </button>
+              <button type="button" onclick="prefillDemo('doctor','doc123')" class="px-2.5 py-2 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] hover:bg-[#F0FDFA] text-left transition group">
+                <div class="text-xs font-semibold text-[#0F172A] group-hover:text-[#0F766E]">Doctor</div>
+                <div class="text-[10px] text-[#64748B] font-mono mt-0.5">doctor</div>
+              </button>
+              <button type="button" onclick="prefillDemo('staff','staff123')" class="px-2.5 py-2 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] hover:bg-[#F0FDFA] text-left transition group">
+                <div class="text-xs font-semibold text-[#0F172A] group-hover:text-[#0F766E]">Staff</div>
+                <div class="text-[10px] text-[#64748B] font-mono mt-0.5">staff</div>
+              </button>
+            </div>
+          </div>
+        </div>
+        <p class="text-center text-xs text-[#94A3B8] mt-5">
+          Simulated SHA-like password hash verification &middot; RBAC Session Guard
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MAIN APPLICATION SHELL
+  ========================================================== -->
+  <div id="app-shell" class="hidden min-h-screen flex">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="mobile-backdrop" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-40 lg:hidden"></div>
+
+    <!-- Fixed / Collapsible Sidebar (248px) -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-[248px] bg-white border-r border-[#E2E8F0] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+      <!-- Brand -->
+      <div class="h-16 px-5 flex items-center justify-between border-b border-[#E2E8F0] shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-[#0F766E] text-white flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 6v12M6 12h12"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>
+          </div>
+          <div class="truncate">
+            <div class="font-semibold text-sm text-[#0F172A] leading-tight">HMS Clinical</div>
+            <div class="text-[11px] text-[#64748B] leading-tight truncate">Dhaka Medical Care</div>
+          </div>
+        </div>
+        <button type="button" onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-[#64748B] hover:bg-slate-100">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+        <div>
+          <div class="px-2.5 mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]" data-i18n="nav_group_overview">Overview</div>
+          <button onclick="navigate('dashboard')" data-nav="dashboard" class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            <span data-i18n="nav_dashboard">Dashboard</span>
+          </button>
+        </div>
+
+        <div>
+          <div class="px-2.5 mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]" data-i18n="nav_group_mgmt">Management</div>
+          <div class="space-y-1">
+            <button onclick="navigate('patients')" data-nav="patients" class="nav-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium transition">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span data-i18n="nav_patients">Patients</span>
+              </span>
+              <span id="nav-count-patients" class="text-[11px] tabular-nums text-[#64748B] bg-slate-100 px-1.5 py-0.5 rounded">0</span>
+            </button>
+
+            <button onclick="navigate('doctors')" data-nav="doctors" class="nav-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium transition">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>
+                <span data-i18n="nav_doctors">Doctors</span>
+              </span>
+              <span id="nav-count-doctors" class="text-[11px] tabular-nums text-[#64748B] bg-slate-100 px-1.5 py-0.5 rounded">0</span>
+            </button>
+
+            <button onclick="navigate('appointments')" data-nav="appointments" class="nav-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium transition">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <span data-i18n="nav_appointments">Appointments</span>
+              </span>
+              <span id="nav-count-appointments" class="text-[11px] tabular-nums text-[#64748B] bg-slate-100 px-1.5 py-0.5 rounded">0</span>
+            </button>
+
+            <button onclick="navigate('billing')" data-nav="billing" class="nav-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium transition">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span data-i18n="nav_billing">Billing &amp; Invoices</span>
+              </span>
+              <span id="nav-count-bills" class="text-[11px] tabular-nums text-[#64748B] bg-slate-100 px-1.5 py-0.5 rounded">0</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="px-2.5 mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]" data-i18n="nav_group_docs">Documentation</div>
+          <button onclick="navigate('docs')" data-nav="docs" class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            <span data-i18n="nav_docs">Architecture &amp; API</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Bottom User Profile & Sign Out -->
+      <div class="p-3 border-t border-[#E2E8F0] shrink-0">
+        <div class="flex items-center gap-2.5 p-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+          <div id="user-avatar" class="w-8 h-8 rounded-full bg-[#0F766E] text-white text-xs font-semibold flex items-center justify-center shrink-0">A</div>
+          <div class="min-w-0 flex-1">
+            <div id="user-display-name" class="text-xs font-semibold text-[#0F172A] truncate">admin</div>
+            <div id="user-role-badge" class="text-[10px] font-medium text-[#0F766E] uppercase tracking-wide">Admin</div>
+          </div>
+          <button onclick="handleLogout()" title="Sign Out" class="p-1.5 rounded-md text-[#64748B] hover:text-[#B91C1C] hover:bg-red-50 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="flex-1 flex flex-col min-w-0 lg:pl-[248px]">
+      <!-- Sticky Header (64px) -->
+      <header class="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur border-b border-[#E2E8F0] px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 -ml-2 rounded-lg text-[#475569] hover:bg-slate-100">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="min-w-0">
+            <h1 id="page-title" class="text-base sm:text-lg font-semibold text-[#0F172A] tracking-tight truncate">Dashboard</h1>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <!-- Language Toggle -->
+          <div class="inline-flex items-center p-0.5 bg-[#F1F5F9] border border-[#E2E8F0] rounded-lg text-xs font-medium">
+            <button type="button" onclick="setLanguage('en')" class="lang-btn-en px-2 py-1 rounded-md transition">EN</button>
+            <button type="button" onclick="setLanguage('bn')" class="lang-btn-bn px-2 py-1 rounded-md transition">বাংলা</button>
+          </div>
+
+          <!-- API Log Drawer Button -->
+          <button type="button" onclick="toggleApiDrawer(true)" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-xs font-medium text-[#475569] transition">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span class="hidden sm:inline">API Log</span>
+            <span id="api-log-count" class="tabular-nums text-[10px] bg-slate-100 text-[#0F172A] px-1.5 py-0.5 rounded">0</span>
+          </button>
+
+          <!-- Contextual Primary Action -->
+          <div id="header-primary-action"></div>
+        </div>
+      </header>
+
+      <!-- Active View Container -->
+      <main id="main-content" class="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+        <!-- Rendered dynamically by JS -->
+      </main>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODALS & DRAWERS
+  ========================================================== -->
+
+  <!-- Generic Modal Overlay -->
+  <div id="modal-overlay" class="hidden fixed inset-0 z-[70] bg-slate-900/35 backdrop-blur-[1px] flex items-center justify-center p-4 overflow-y-auto" onclick="handleModalOverlayClick(event)">
+    <div id="modal-box" class="bg-white border border-[#E2E8F0] rounded-xl w-full max-w-lg shadow-xl overflow-hidden fade-in my-auto">
+      <div class="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+        <h3 id="modal-title" class="text-sm font-semibold text-[#0F172A]">Modal</h3>
+        <button type="button" onclick="closeModal()" class="p-1 rounded-md text-[#64748B] hover:bg-slate-100">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="modal-body" class="p-5 max-h-[80vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Slide-Over Drawer (Patient Profile) -->
+  <div id="drawer-overlay" class="hidden fixed inset-0 z-[65] bg-slate-900/30 backdrop-blur-[1px] flex justify-end" onclick="if(event.target===this) closeProfileDrawer()">
+    <div class="w-full max-w-lg bg-white h-full border-l border-[#E2E8F0] flex flex-col slide-in-right">
+      <div class="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+        <h3 id="drawer-title" class="text-sm font-semibold text-[#0F172A]">Patient Profile</h3>
+        <button type="button" onclick="closeProfileDrawer()" class="p-1 rounded-md text-[#64748B] hover:bg-slate-100">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="drawer-body" class="flex-1 overflow-y-auto p-5"></div>
+    </div>
+  </div>
+
+  <!-- Live API Activity Log Drawer -->
+  <div id="api-drawer-overlay" class="hidden fixed inset-0 z-[68] bg-slate-900/30 backdrop-blur-[1px] flex justify-end" onclick="if(event.target===this) toggleApiDrawer(false)">
+    <div class="w-full max-w-md bg-white h-full border-l border-[#E2E8F0] flex flex-col slide-in-right">
+      <div class="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-sm font-semibold text-[#0F172A]">Live API Activity Log</h3>
+          <p class="text-[11px] text-[#64748B]">Simulated REST endpoints &amp; status codes</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="clearApiLog()" class="text-[11px] text-[#64748B] hover:text-[#0F172A] px-2 py-1 rounded border border-[#E2E8F0]">Clear</button>
+          <button onclick="toggleApiDrawer(false)" class="p-1 rounded-md text-[#64748B] hover:bg-slate-100">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="api-log-list" class="flex-1 overflow-y-auto p-4 space-y-2.5 bg-[#F8FAFC]"></div>
+    </div>
+  </div>
+
+  <!-- Printable Invoice Modal Overlay -->
+  <div id="invoice-overlay" class="hidden fixed inset-0 z-[80] bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target===this) closeInvoiceModal()">
+    <div class="bg-white border border-[#E2E8F0] rounded-xl w-full max-w-2xl shadow-xl overflow-hidden my-auto">
+      <div class="px-5 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC] no-print">
+        <h3 class="text-sm font-semibold text-[#0F172A]" data-i18n="printable_invoice">Printable Invoice</h3>
+        <div class="flex items-center gap-2">
+          <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0D9488] text-white text-xs font-medium transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span data-i18n="print_invoice">Print Invoice</span>
+          </button>
+          <button onclick="closeInvoiceModal()" class="p-1.5 rounded-md text-[#64748B] hover:bg-slate-200">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="printable-invoice-area" class="p-8 bg-white"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       APPLICATION JAVASCRIPT
+  ========================================================== -->
+  <script>
+    /***********************************************************
+     * 1. I18N DICTIONARY (English & Natural Bengali)
+     ***********************************************************/
+    const I18N = {
+      en: {
+        brand_sub: 'Hospital Management System',
+        login_hero_title: 'Modern, reliable digital operations for hospitals & clinics.',
+        login_hero_desc: 'Centralized patient records, conflict-free doctor appointment scheduling, automated billing with printable invoices, and role-based access control.',
+        hero_f1_title: '3-Tier Architecture & RBAC',
+        hero_f1_desc: 'Separate permissions for Admin, Doctor & Staff roles.',
+        hero_f2_title: 'Real-Time Conflict Prevention',
+        hero_f2_desc: 'Prevents double-booking for the same doctor, date & time.',
+        hero_f3_title: 'Automated BDT Billing & Invoices',
+        hero_f3_desc: 'Instant itemized calculation with print-ready A4 invoice.',
+        login_title: 'Sign in to your account',
+        login_subtitle: 'Enter your credentials to access the HMS workspace.',
+        username: 'Username',
+        password: 'Password',
+        sign_in: 'Sign In',
+        demo_accounts: 'Demo Accounts',
+        click_to_prefill: 'Click to pre-fill',
+        nav_group_overview: 'Overview',
+        nav_group_mgmt: 'Management',
+        nav_group_docs: 'Documentation',
+        nav_dashboard: 'Dashboard',
+        nav_patients: 'Patients',
+        nav_doctors: 'Doctors',
+        nav_appointments: 'Appointments',
+        nav_billing: 'Billing & Invoices',
+        nav_docs: 'Architecture & API',
+        kpi_patients: 'Total Patients',
+        kpi_doctors: 'Active Doctors',
+        kpi_today_appts: "Today's Appointments",
+        kpi_revenue: 'Paid Revenue',
+        unpaid_balance: 'Unpaid balance',
+        weekly_trend: 'Weekly Appointments Trend',
+        status_breakdown: 'Appointment Status & Billing',
+        todays_appointments: "Today's Appointments",
+        quick_actions: 'Quick Actions',
+        register_patient: 'Register Patient',
+        book_appointment: 'Book Appointment',
+        generate_bill: 'Generate Bill',
+        add_doctor: 'Add Doctor',
+        search_patients: 'Search by name, ID or phone...',
+        search_doctors: 'Search by name, ID or specialization...',
+        search_appts: 'Search patient, doctor or ID...',
+        all_blood_groups: 'All Blood Groups',
+        all_statuses: 'All Statuses',
+        all_doctors: 'All Doctors',
+        all_specializations: 'All Specializations',
+        printable_invoice: 'Printable Invoice',
+        print_invoice: 'Print Invoice',
+        reset_demo_data: 'Reset Demo Data',
+        no_records: 'No matching records found',
+        no_records_sub: 'Try adjusting your search or filter criteria.'
+      },
+      bn: {
+        brand_sub: 'হাসপাতাল ব্যবস্থাপনা সিস্টেম',
+        login_hero_title: 'হাসপাতাল ও ক্লিনিকের জন্য আধুনিক ও নির্ভরযোগ্য ডিজিটাল কার্যক্রম।',
+        login_hero_desc: 'সমন্বিত রোগী তথ্য সংরক্ষণ, সংঘাতমুক্ত চিকিৎসকের অ্যাপয়েন্টমেন্ট বুকিং, স্বয়ংক্রিয় বিলিং ও প্রিন্টযোগ্য ইনভয়েস এবং রোল-ভিত্তিক অ্যাক্সেস কন্ট্রোল।',
+        hero_f1_title: '৩-স্তর স্থাপত্য ও RBAC নিরাপত্তা',
+        hero_f1_desc: 'অ্যাডমিন, চিকিৎসক ও স্টাফদের জন্য পৃথক অনুমতি।',
+        hero_f2_title: 'রিয়েল-টাইম সংঘাত প্রতিরোধ',
+        hero_f2_desc: 'একই চিকিৎসকের একই তারিখ ও সময়ে একাধিক বুকিং রোধ।',
+        hero_f3_title: 'স্বয়ংক্রিয় বিলিং ও ইনভয়েস',
+        hero_f3_desc: 'তাৎক্ষণিক হিসাব ও প্রিন্টযোগ্য A4 ইনভয়েস।',
+        login_title: 'আপনার অ্যাকাউন্টে লগইন করুন',
+        login_subtitle: 'HMS ড্যাশবোর্ডে প্রবেশ করতে ইউজারনেম ও পাসওয়ার্ড দিন।',
+        username: 'ইউজারনেম',
+        password: 'পাসওয়ার্ড',
+        sign_in: 'লগইন করুন',
+        demo_accounts: 'ডেমো অ্যাকাউন্ট',
+        click_to_prefill: 'ক্লিক করে পূরণ করুন',
+        nav_group_overview: 'সংক্ষিপ্তসার',
+        nav_group_mgmt: 'ব্যবস্থাপনা',
+        nav_group_docs: 'ডকুমেন্টেশন',
+        nav_dashboard: 'ড্যাশবোর্ড',
+        nav_patients: 'রোগী ব্যবস্থাপনা',
+        nav_doctors: 'চিকিৎসকবৃন্দ',
+        nav_appointments: 'অ্যাপয়েন্টমেন্ট',
+        nav_billing: 'বিলিং ও ইনভয়েস',
+        nav_docs: 'স্থাপত্য ও API',
+        kpi_patients: 'মোট রোগী',
+        kpi_doctors: 'সক্রিয় চিকিৎসক',
+        kpi_today_appts: 'আজকের অ্যাপয়েন্টমেন্ট',
+        kpi_revenue: 'পরিশোধিত আয়',
+        unpaid_balance: 'বকেয়া বিল',
+        weekly_trend: 'সাপ্তাহিক অ্যাপয়েন্টমেন্ট প্রবণতা',
+        status_breakdown: 'অ্যাপয়েন্টমেন্ট ও বিলিং বিবরণ',
+        todays_appointments: 'আজকের অ্যাপয়েন্টমেন্ট তালিকা',
+        quick_actions: 'দ্রুত কাজ',
+        register_patient: 'নতুন রোগী নিবন্ধন',
+        book_appointment: 'অ্যাপয়েন্টমেন্ট বুকিং',
+        generate_bill: 'বিল তৈরি করুন',
+        add_doctor: 'চিকিৎসক যোগ করুন',
+        search_patients: 'নাম, আইডি বা ফোন দিয়ে খুঁজুন...',
+        search_doctors: 'নাম, আইডি বা বিশেষজ্ঞতা দিয়ে খুঁজুন...',
+        search_appts: 'রোগী, চিকিৎসক বা আইডি খুঁজুন...',
+        all_blood_groups: 'সব রক্তের গ্রুপ',
+        all_statuses: 'সব স্ট্যাটাস',
+        all_doctors: 'সব চিকিৎসক',
+        all_specializations: 'সব বিশেষজ্ঞতা',
+        printable_invoice: 'প্রিন্টযোগ্য ইনভয়েস',
+        print_invoice: 'ইনভয়েস প্রিন্ট করুন',
+        reset_demo_data: 'ডেমো ডেটা রিসেট করুন',
+        no_records: 'কোনো তথ্য পাওয়া যায়নি',
+        no_records_sub: 'অনুগ্রহ করে অনুসন্ধান বা ফিল্টার পরিবর্তন করে চেষ্টা করুন।'
+      }
+    };
+
+    function t(key) {
+      return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+    }
+
+    /***********************************************************
+     * 2. UTILITIES & HELPERS
+     ***********************************************************/
+    const STORAGE_KEY = 'hms_clinical_db_v1';
+    const SESSION_KEY = 'hms_clinical_session_v1';
+    const LANG_KEY = 'hms_clinical_lang_v1';
+
+    function getTodayISO() {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function getOffsetISO(daysOffset) {
+      const d = new Date();
+      d.setDate(d.getDate() + daysOffset);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function formatBDT(amount) {
+      const n = Number(amount) || 0;
+      return '৳' + n.toLocaleString('en-BD');
+    }
+
+    function simpleHash(str) {
+      let hash = 5381;
+      for (let i = 0; i < str.length; i++) {
+        hash = ((hash << 5) + hash) + str.charCodeAt(i);
+      }
+      return 'sha256_' + Math.abs(hash >>> 0).toString(16).padStart(8, '0');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    const TIME_SLOTS = ['16:00', '16:30', '17:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00'];
+
+    /***********************************************************
+     * 3. SEED DATA (Authentic Bangladeshi Names & Dhaka Data)
+     ***********************************************************/
+    function buildSeedData() {
+      const today = getTodayISO();
+      return {
+        users: [
+          { user_id: 'USR-01', username: 'admin', password_hash: simpleHash('admin123'), role: 'Admin', displayName: 'System Admin' },
+          { user_id: 'USR-02', username: 'doctor', password_hash: simpleHash('doc123'), role: 'Doctor', displayName: 'Dr. Tariqul Islam' },
+          { user_id: 'USR-03', username: 'staff', password_hash: simpleHash('staff123'), role: 'Staff', displayName: 'Kamrul Hasan' }
+        ],
+        doctors: [
+          { doctor_id: 'DR-101', name: 'Dr. Tariqul Islam', specialization: 'Cardiology', phone: '+880 1711-234501', schedule: 'Sun–Thu, 4:00 PM – 9:00 PM', fee: 1200 },
+          { doctor_id: 'DR-102', name: 'Dr. Nusrat Jahan', specialization: 'Pediatrics', phone: '+880 1712-345602', schedule: 'Sat–Wed, 4:30 PM – 8:30 PM', fee: 900 },
+          { doctor_id: 'DR-103', name: 'Dr. Mahmudul Hasan', specialization: 'Orthopedics', phone: '+880 1813-456703', schedule: 'Sun–Thu, 5:00 PM – 9:00 PM', fee: 1000 },
+          { doctor_id: 'DR-104', name: 'Dr. Farhana Rahman', specialization: 'Gynecology', phone: '+880 1714-567804', schedule: 'Sat–Thu, 4:00 PM – 8:00 PM', fee: 1100 },
+          { doctor_id: 'DR-105', name: 'Dr. Rafiqul Alam', specialization: 'Internal Medicine', phone: '+880 1915-678905', schedule: 'Sun–Thu, 4:00 PM – 9:00 PM', fee: 800 },
+          { doctor_id: 'DR-106', name: 'Dr. Tahmina Akter', specialization: 'Dermatology', phone: '+880 1716-789006', schedule: 'Mon–Thu, 4:30 PM – 8:30 PM', fee: 950 }
+        ],
+        patients: [
+          { patient_id: 'PT-1001', name: 'Md. Arif Hossain', age: 42, gender: 'Male', phone: '+880 1711-889901', address: 'House 14, Road 7, Dhanmondi, Dhaka', blood_group: 'B+', admission_status: 'Admitted' },
+          { patient_id: 'PT-1002', name: 'Sadia Afrin', age: 29, gender: 'Female', phone: '+880 1712-445502', address: 'Block C, Road 11, Banani, Dhaka', blood_group: 'O+', admission_status: 'Outpatient' },
+          { patient_id: 'PT-1003', name: 'Tanvir Ahmed', age: 8, gender: 'Male', phone: '+880 1813-223303', address: 'Sector 4, Road 12, Uttara, Dhaka', blood_group: 'A+', admission_status: 'Outpatient' },
+          { patient_id: 'PT-1004', name: 'Nasima Begum', age: 56, gender: 'Female', phone: '+880 1714-667704', address: 'Section 10, Mirpur, Dhaka', blood_group: 'AB+', admission_status: 'Admitted' },
+          { patient_id: 'PT-1005', name: 'Imran Chowdhury', age: 35, gender: 'Male', phone: '+880 1915-334405', address: 'Road 71, Gulshan 2, Dhaka', blood_group: 'O-', admission_status: 'Discharged' },
+          { patient_id: 'PT-1006', name: 'Farzana Yasmin', age: 31, gender: 'Female', phone: '+880 1716-556606', address: 'Green Road, Panthapath, Dhaka', blood_group: 'B-', admission_status: 'Outpatient' },
+          { patient_id: 'PT-1007', name: 'Shakib Al Mamun', age: 47, gender: 'Male', phone: '+880 1717-778807', address: 'Bashundhara R/A, Block D, Dhaka', blood_group: 'A+', admission_status: 'Outpatient' },
+          { patient_id: 'PT-1008', name: 'Roksana Parvin', age: 62, gender: 'Female', phone: '+880 1818-990008', address: 'Lalmatia, Block B, Dhaka', blood_group: 'O+', admission_status: 'Discharged' },
+          { patient_id: 'PT-1009', name: 'Mehedi Hasan', age: 24, gender: 'Male', phone: '+880 1719-112209', address: 'Mohammadpur, Tajmahal Road, Dhaka', blood_group: 'B+', admission_status: 'Outpatient' },
+          { patient_id: 'PT-1010', name: 'Jannatul Ferdous', age: 38, gender: 'Female', phone: '+880 1610-334410', address: 'Niketan, Gulshan 1, Dhaka', blood_group: 'A-', admission_status: 'Admitted' }
+        ],
+        appointments: [
+          { appointment_id: 'AP-2001', patient_id: 'PT-1001', doctor_id: 'DR-101', date: today, time: '16:00', status: 'Confirmed' },
+          { appointment_id: 'AP-2002', patient_id: 'PT-1002', doctor_id: 'DR-104', date: today, time: '16:30', status: 'Pending' },
+          { appointment_id: 'AP-2003', patient_id: 'PT-1003', doctor_id: 'DR-102', date: today, time: '17:00', status: 'Completed' },
+          { appointment_id: 'AP-2004', patient_id: 'PT-1004', doctor_id: 'DR-103', date: today, time: '17:30', status: 'Confirmed' },
+          { appointment_id: 'AP-2005', patient_id: 'PT-1006', doctor_id: 'DR-106', date: today, time: '18:00', status: 'Pending' },
+          { appointment_id: 'AP-2006', patient_id: 'PT-1007', doctor_id: 'DR-101', date: today, time: '18:30', status: 'Cancelled' },
+          { appointment_id: 'AP-2007', patient_id: 'PT-1005', doctor_id: 'DR-105', date: getOffsetISO(-1), time: '16:30', status: 'Completed' },
+          { appointment_id: 'AP-2008', patient_id: 'PT-1008', doctor_id: 'DR-101', date: getOffsetISO(-2), time: '17:00', status: 'Completed' },
+          { appointment_id: 'AP-2009', patient_id: 'PT-1009', doctor_id: 'DR-103', date: getOffsetISO(-3), time: '19:00', status: 'Completed' },
+          { appointment_id: 'AP-2010', patient_id: 'PT-1010', doctor_id: 'DR-104', date: getOffsetISO(-4), time: '16:00', status: 'Confirmed' },
+          { appointment_id: 'AP-2011', patient_id: 'PT-1001', doctor_id: 'DR-105', date: getOffsetISO(1), time: '17:30', status: 'Pending' },
+          { appointment_id: 'AP-2012', patient_id: 'PT-1004', doctor_id: 'DR-101', date: getOffsetISO(1), time: '18:00', status: 'Confirmed' }
+        ],
+        bills: [
+          { bill_id: 'BL-3001', patient_id: 'PT-1001', consultation_fee: 1200, room_charge: 4500, lab_test_fee: 1800, medicine_fee: 950, total_amount: 8450, status: 'Paid', date: today },
+          { bill_id: 'BL-3002', patient_id: 'PT-1003', consultation_fee: 900, room_charge: 0, lab_test_fee: 600, medicine_fee: 450, total_amount: 1950, status: 'Paid', date: today },
+          { bill_id: 'BL-3003', patient_id: 'PT-1004', consultation_fee: 1000, room_charge: 3000, lab_test_fee: 2200, medicine_fee: 1100, total_amount: 7300, status: 'Unpaid', date: today },
+          { bill_id: 'BL-3004', patient_id: 'PT-1005', consultation_fee: 800, room_charge: 2000, lab_test_fee: 900, medicine_fee: 600, total_amount: 4300, status: 'Paid', date: getOffsetISO(-1) },
+          { bill_id: 'BL-3005', patient_id: 'PT-1008', consultation_fee: 1200, room_charge: 3500, lab_test_fee: 1500, medicine_fee: 1200, total_amount: 7400, status: 'Paid', date: getOffsetISO(-2) },
+          { bill_id: 'BL-3006', patient_id: 'PT-1009', consultation_fee: 1000, room_charge: 0, lab_test_fee: 1200, medicine_fee: 350, total_amount: 2550, status: 'Unpaid', date: getOffsetISO(-3) },
+          { bill_id: 'BL-3007', patient_id: 'PT-1010', consultation_fee: 1100, room_charge: 2500, lab_test_fee: 1400, medicine_fee: 800, total_amount: 5800, status: 'Unpaid', date: getOffsetISO(-4) }
+        ],
+        apiLog: [
+          { id: 'log-init', timestamp: new Date().toLocaleTimeString(), method: 'GET', endpoint: '/api/system/seed', status: 200, note: 'Initialized persistent HMS demo dataset' }
+        ]
+      };
+    }
+
+    /***********************************************************
+     * 4. APPLICATION STATE
+     ***********************************************************/
+    let db = loadDB();
+    let state = {
+      user: loadSession(),
+      lang: localStorage.getItem(LANG_KEY) || 'en',
+      view: 'dashboard',
+      doctorViewMode: 'grid',
+      filters: {
+        patientSearch: '', patientBlood: '', patientStatus: '',
+        doctorSearch: '', doctorSpec: '',
+        apptSearch: '', apptStatus: '', apptDoctor: '', apptDate: '',
+        billSearch: '', billStatus: ''
+      }
+    };
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      const seed = buildSeedData();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+      return seed;
+    }
+
+    function saveDB() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      updateSidebarCounts();
+    }
+
+    function loadSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function logApi(method, endpoint, status, note = '') {
+      db.apiLog.unshift({
+        id: 'log-' + Date.now() + Math.random().toString(16).slice(2, 5),
+        timestamp: new Date().toLocaleTimeString([], { hour12: false }),
+        method,
+        endpoint,
+        status,
+        note
+      });
+      if (db.apiLog.length > 50) db.apiLog.length = 50;
+      saveDB();
+      renderApiLogDrawer();
+    }
+
+    function resetDemoData() {
+      db = buildSeedData();
+      saveDB();
+      logApi('POST', '/api/system/reset', 200, 'Reset all tables to initial seed data');
+      showToast('Demo data has been reset successfully.', 'success');
+      renderActiveView();
+    }
+
+    /***********************************************************
+     * 5. RBAC PERMISSION HELPERS
+     ***********************************************************/
+    function can(action) {
+      const role = state.user?.role;
+      if (!role) return false;
+      if (role === 'Admin') return true;
+      const matrix = {
+        Doctor: {
+          patient_read: true, patient_create: false, patient_edit: false, patient_delete: false,
+          doctor_read: true, doctor_create: false, doctor_edit: false, doctor_delete: false,
+          appt_create: false, appt_edit: true, appt_status: true, appt_delete: false,
+          bill_read: true, bill_create: false, bill_status: false, bill_delete: false
+        },
+        Staff: {
+          patient_read: true, patient_create: true, patient_edit: true, patient_delete: false,
+          doctor_read: true, doctor_create: false, doctor_edit: false, doctor_delete: false,
+          appt_create: true, appt_edit: true, appt_status: true, appt_delete: false,
+          bill_read: true, bill_create: true, bill_status: true, bill_delete: false
+        }
+      };
+      return !!matrix[role]?.[action];
+    }
+
+    /***********************************************************
+     * 6. TOASTS, MODALS & DRAWERS
+     ***********************************************************/
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-white border-[#A7F3D0] text-[#047857]',
+        error: 'bg-white border-[#FECACA] text-[#B91C1C]',
+        warning: 'bg-white border-[#FDE68A] text-[#B45309]',
+        info: 'bg-white border-[#E2E8F0] text-[#0F172A]'
+      };
+      const icons = {
+        success: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+        error: '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',
+        warning: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+        info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto flex items-start gap-2.5 p-3 rounded-xl border shadow-sm text-xs font-medium fade-in ${colors[type] || colors.info}`;
+      el.innerHTML = `
+        <svg class="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${icons[type] || icons.info}</svg>
+        <span class="leading-snug">${escapeHtml(message)}</span>
+      `;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => el.remove(), 200);
+      }, 3400);
+    }
+
+    function openModal(title, html, maxWidth = 'max-w-lg') {
+      document.getElementById('modal-title').textContent = title;
+      const box = document.getElementById('modal-box');
+      box.className = `bg-white border border-[#E2E8F0] rounded-xl w-full ${maxWidth} shadow-xl overflow-hidden fade-in my-auto`;
+      document.getElementById('modal-body').innerHTML = html;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+      document.getElementById('modal-body').innerHTML = '';
+    }
+
+    function handleModalOverlayClick(e) {
+      if (e.target.id === 'modal-overlay') closeModal();
+    }
+
+    function openConfirmDelete(title, message, onConfirmCallback) {
+      openModal(title, `
+        <p class="text-sm text-[#475569] mb-5">${escapeHtml(message)}</p>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-lg border border-[#E2E8F0] text-xs font-medium text-[#475569] hover:bg-slate-50">Cancel</button>
+          <button type="button" id="confirm-delete-btn" class="px-3.5 py-2 rounded-lg bg-[#B91C1C] hover:bg-red-800 text-white text-xs font-medium transition">Delete Record</button>
+        </div>
+      `, 'max-w-sm');
+      document.getElementById('confirm-delete-btn').onclick = () => {
+        closeModal();
+        onConfirmCallback();
+      };
+    }
+
+    function toggleMobileSidebar(show) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('mobile-backdrop');
+      if (show) {
+        sb.classList.remove('-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    }
+
+    function toggleApiDrawer(show) {
+      document.getElementById('api-drawer-overlay').classList.toggle('hidden', !show);
+      if (show) renderApiLogDrawer();
+    }
+
+    function clearApiLog() {
+      db.apiLog = [];
+      saveDB();
+      renderApiLogDrawer();
+    }
+
+    function renderApiLogDrawer() {
+      const countEl = document.getElementById('api-log-count');
+      if (countEl) countEl.textContent = db.apiLog.length;
+      const list = document.getElementById('api-log-list');
+      if (!list) return;
+      if (!db.apiLog.length) {
+        list.innerHTML = `<div class="text-center py-12 text-xs text-[#94A3B8]">No API calls logged yet.</div>`;
+        return;
+      }
+      const methodStyles = {
+        GET: 'bg-sky-50 text-sky-700 border-sky-200',
+        POST: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        PATCH: 'bg-amber-50 text-amber-700 border-amber-200',
+        DELETE: 'bg-red-50 text-red-700 border-red-200'
+      };
+      list.innerHTML = db.apiLog.map(item => {
+        const statusColor = item.status >= 400 ? 'text-[#B91C1C]' : 'text-[#047857]';
+        return `
+          <div class="bg-white border border-[#E2E8F0] rounded-lg p-3 text-xs">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="px-1.5 py-0.5 rounded border text-[10px] font-mono font-semibold ${methodStyles[item.method] || 'bg-slate-100 text-slate-700 border-slate-200'}">${escapeHtml(item.method)}</span>
+              <span class="font-mono font-semibold ${statusColor}">${item.status} ${item.status === 200 ? 'OK' : item.status === 201 ? 'Created' : item.status === 409 ? 'Conflict' : item.status === 401 ? 'Unauthorized' : ''}</span>
+            </div>
+            <div class="font-mono text-[11px] text-[#0F172A] truncate">${escapeHtml(item.endpoint)}</div>
+            ${item.note ? `<div class="text-[11px] text-[#64748B] mt-1">${escapeHtml(item.note)}</div>` : ''}
+            <div class="text-[10px] text-[#94A3B8] mt-1.5 tabular-nums">${escapeHtml(item.timestamp)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Keyboard Escape to close modals/drawers
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeModal();
+        closeProfileDrawer();
+        closeInvoiceModal();
+        toggleApiDrawer(false);
+      }
+    });
+
+    /***********************************************************
+     * 7. AUTHENTICATION HANDLERS
+     ***********************************************************/
+    function prefillDemo(username, password) {
+      document.getElementById('login-username').value = username;
+      document.getElementById('login-password').value = password;
+      document.getElementById('login-error').classList.add('hidden');
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errBox = document.getElementById('login-error');
+      const errText = document.getElementById('login-error-text');
+
+      // TC-01: Empty validation
+      if (!username || !password) {
+        errText.textContent = 'Validation Error (TC-01): Username and password are required.';
+        errBox.classList.remove('hidden');
+        logApi('POST', '/api/auth/login', 400, 'Empty credentials blocked');
+        return;
+      }
+
+      const hash = simpleHash(password);
+      const user = db.users.find(u => u.username === username && u.password_hash === hash);
+      if (!user) {
+        errText.textContent = 'Authentication Failed (TC-02): Invalid username or password.';
+        errBox.classList.remove('hidden');
+        logApi('POST', '/api/auth/login', 401, `Failed login attempt for "${username}"`);
+        return;
+      }
+
+      errBox.classList.add('hidden');
+      state.user = { user_id: user.user_id, username: user.username, role: user.role, displayName: user.displayName };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(state.user));
+      logApi('POST', '/api/auth/login', 200, `Authenticated as ${user.role} (${user.username})`);
+      initAppShell();
+      showToast(`Signed in as ${user.displayName} (${user.role})`, 'success');
+    }
+
+    function handleLogout() {
+      logApi('POST', '/api/auth/logout', 200, `Session ended for ${state.user?.username}`);
+      state.user = null;
+      localStorage.removeItem(SESSION_KEY);
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+      document.getElementById('login-password').value = '';
+    }
+
+    /***********************************************************
+     * 8. LANGUAGE TOGGLE & SHELL INITIALIZATION
+     ***********************************************************/
+    function setLanguage(lang) {
+      state.lang = lang;
+      localStorage.setItem(LANG_KEY, lang);
+      applyTranslations();
+      if (state.user) renderActiveView();
+    }
+
+    function applyTranslations() {
+      document.querySelectorAll('.lang-btn-en').forEach(btn => {
+        btn.className = `lang-btn-en px-2.5 py-1 rounded-md transition ${state.lang === 'en' ? 'bg-white text-[#0F172A] shadow-sm font-semibold' : 'text-[#64748B] hover:text-[#0F172A]'}`;
+      });
+      document.querySelectorAll('.lang-btn-bn').forEach(btn => {
+        btn.className = `lang-btn-bn px-2.5 py-1 rounded-md transition ${state.lang === 'bn' ? 'bg-white text-[#0F172A] shadow-sm font-semibold' : 'text-[#64748B] hover:text-[#0F172A]'}`;
+      });
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        el.textContent = t(el.getAttribute('data-i18n'));
+      });
+    }
+
+    function updateSidebarCounts() {
+      const p = document.getElementById('nav-count-patients');
+      const d = document.getElementById('nav-count-doctors');
+      const a = document.getElementById('nav-count-appointments');
+      const b = document.getElementById('nav-count-bills');
+      if (p) p.textContent = db.patients.length;
+      if (d) d.textContent = db.doctors.length;
+      if (a) a.textContent = db.appointments.length;
+      if (b) b.textContent = db.bills.length;
+    }
+
+    function initAppShell() {
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('user-display-name').textContent = state.user.displayName;
+      document.getElementById('user-role-badge').textContent = state.user.role;
+      document.getElementById('user-avatar').textContent = state.user.displayName.charAt(0).toUpperCase();
+      updateSidebarCounts();
+      applyTranslations();
+      renderApiLogDrawer();
+      navigate(state.view || 'dashboard');
+    }
+
+    function navigate(view) {
+      state.view = view;
+      toggleMobileSidebar(false);
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const active = btn.getAttribute('data-nav') === view;
+        btn.className = `nav-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium transition ${
+          active
+            ? 'bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]/70'
+            : 'text-[#475569] hover:bg-slate-50 hover:text-[#0F172A] border border-transparent'
+        }`;
+      });
+      renderActiveView();
+    }
+
+    function renderActiveView() {
+      const titleMap = {
+        dashboard: t('nav_dashboard'),
+        patients: t('nav_patients'),
+        doctors: t('nav_doctors'),
+        appointments: t('nav_appointments'),
+        billing: t('nav_billing'),
+        docs: t('nav_docs')
+      };
+      document.getElementById('page-title').textContent = titleMap[state.view] || 'Dashboard';
+
+      const actionEl = document.getElementById('header-primary-action');
+      if (state.view === 'patients' && can('patient_create')) {
+        actionEl.innerHTML = `<button onclick="openPatientModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0D9488] text-white text-xs font-medium transition">+ <span class="hidden sm:inline">${t('register_patient')}</span></button>`;
+      } else if (state.view === 'doctors' && can('doctor_create')) {
+        actionEl.innerHTML = `<button onclick="openDoctorModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0D9488] text-white text-xs font-medium transition">+ <span class="hidden sm:inline">${t('add_doctor')}</span></button>`;
+      } else if (state.view === 'appointments' && can('appt_create')) {
+        actionEl.innerHTML = `<button onclick="openAppointmentModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0D9488] text-white text-xs font-medium transition">+ <span class="hidden sm:inline">${t('book_appointment')}</span></button>`;
+      } else if (state.view === 'billing' && can('bill_create')) {
+        actionEl.innerHTML = `<button onclick="openBillModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F766E] hover:bg-[#0D9488] text-white text-xs font-medium transition">+ <span class="hidden sm:inline">${t('generate_bill')}</span></button>`;
+      } else {
+        actionEl.innerHTML = '';
+      }
+
+      if (state.view === 'dashboard') renderDashboard();
+      else if (state.view === 'patients') renderPatientsView();
+      else if (state.view === 'doctors') renderDoctorsView();
+      else if (state.view === 'appointments') renderAppointmentsView();
+      else if (state.view === 'billing') renderBillingView();
+      else if (state.view === 'docs') renderDocsView();
+    }
+
+    /***********************************************************
+     * 9. DASHBOARD VIEW
+     ***********************************************************/
+    function renderDashboard() {
+      const today = getTodayISO();
+      const todayAppts = db.appointments.filter(a => a.date === today);
+      const paidRev = db.bills.filter(b => b.status === 'Paid').reduce((s, b) => s + Number(b.total_amount), 0);
+      const unpaidRev = db.bills.filter(b => b.status === 'Unpaid').reduce((s, b) => s + Number(b.total_amount), 0);
+
+      const statusCounts = {
+        Confirmed: db.appointments.filter(a => a.status === 'Confirmed').length,
+        Completed: db.appointments.filter(a => a.status === 'Completed').length,
+        Pending: db.appointments.filter(a => a.status === 'Pending').length,
+        Cancelled: db.appointments.filter(a => a.status === 'Cancelled').length
+      };
+      const totalAppts = Math.max(db.appointments.length, 1);
+
+      // Weekly trend data (last 7 days including today)
+      const trendDays = [];
+      for (let i = -5; i <= 1; i++) {
+        const iso = getOffsetISO(i);
+        const d = new Date(iso + 'T00:00:00');
+        const label = d.toLocaleDateString('en-US', { weekday: 'short' });
+        const count = db.appointments.filter(a => a.date === iso).length;
+        trendDays.push({ iso, label, count });
+      }
+      const maxTrend = Math.max(...trendDays.map(d => d.count), 4);
+
+      const html = `
+        <div class="space-y-6 fade-in">
+          <!-- KPI Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="hms-card p-5">
+              <div class="flex items-center justify-between text-xs font-medium text-[#64748B] mb-2">
+                <span>${t('kpi_patients')}</span>
+                <svg class="w-4 h-4 text-[#0F766E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+              </div>
+              <div class="text-2xl font-semibold tabular-nums text-[#0F172A]">${db.patients.length}</div>
+              <div class="text-xs text-[#64748B] mt-1">${db.patients.filter(p => p.admission_status === 'Admitted').length} currently admitted</div>
+            </div>
+
+            <div class="hms-card p-5">
+              <div class="flex items-center justify-between text-xs font-medium text-[#64748B] mb-2">
+                <span>${t('kpi_doctors')}</span>
+                <svg class="w-4 h-4 text-[#0F766E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+              </div>
+              <div class="text-2xl font-semibold tabular-nums text-[#0F172A]">${db.doctors.length}</div>
+              <div class="text-xs text-[#64748B] mt-1">${new Set(db.doctors.map(d => d.specialization)).size} clinical departments</div>
+            </div>
+
+            <div class="hms-card p-5">
+              <div class="flex items-center justify-between text-xs font-medium text-[#64748B] mb-2">
+                <span>${t('kpi_today_appts')}</span>
+                <svg class="w-4 h-4 text-[#0F766E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </div>
+              <div class="text-2xl font-semibold tabular-nums text-[#0F172A]">${todayAppts.length}</div>
+              <div class="text-xs text-[#64748B] mt-1">${todayAppts.filter(a => a.status === 'Confirmed').length} confirmed &middot; ${todayAppts.filter(a => a.status === 'Pending').length} pending</div>
+            </div>
+
+            <div class="hms-card p-5">
+              <div class="flex items-center justify-between text-xs font-medium text-[#64748B] mb-2">
+                <span>${t('kpi_revenue')}</span>
+                <span class="text-xs font-semibold text-[#0F766E]">BDT</span>
+              </div>
+              <div class="text-2xl font-semibold tabular-nums text-[#0F172A]">${formatBDT(paidRev)}</div>
+              <div class="text-xs text-[#B45309] mt-1 tabular-nums">${t('unpaid_balance')}: ${formatBDT(unpaidRev)}</div>
+            </div>
+          </div>
+
+          <!-- Quick Actions Bar -->
+          <div class="hms-card p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs font-semibold uppercase tracking-wider text-[#64748B]">${t('quick_actions')}</div>
+            <div class="flex flex-wrap gap-2">
+              <button ${!can('patient_create') ? 'disabled title="Restricted by RBAC role"' : ''} onclick="openPatientModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-[#99F6E4] bg-[#F0FDFA] text-[#0F766E] hover:bg-teal-100/70 disabled:opacity-45 disabled:cursor-not-allowed transition">+ ${t('register_patient')}</button>
+              <button ${!can('appt_create') ? 'disabled title="Restricted by RBAC role"' : ''} onclick="openAppointmentModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed transition">+ ${t('book_appointment')}</button>
+              <button ${!can('bill_create') ? 'disabled title="Restricted by RBAC role"' : ''} onclick="openBillModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed transition">+ ${t('generate_bill')}</button>
+            </div>
+          </div>
+
+          <!-- Two Charts Row -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <!-- Weekly Trend Bar Chart (Pure SVG) -->
+            <div class="hms-card p-5 lg:col-span-2">
+              <div class="flex items-center justify-between mb-5">
+                <div>
+                  <h2 class="text-sm font-semibold text-[#0F172A]">${t('weekly_trend')}</h2>
+                  <p class="text-xs text-[#64748B]">Scheduled appointments across the week</p>
+                </div>
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]">Live Sync</span>
+              </div>
+              <div class="h-48 flex items-end justify-between gap-2 sm:gap-4 px-2 pt-4">
+                ${trendDays.map(d => {
+                  const pct = Math.max(Math.round((d.count / maxTrend) * 100), 8);
+                  const isToday = d.iso === today;
+                  return `
+                    <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
+                      <span class="text-[11px] font-medium tabular-nums ${isToday ? 'text-[#0F766E]' : 'text-[#64748B]'}">${d.count}</span>
+                      <div class="w-full max-w-[44px] rounded-t-md transition-all duration-300 ${isToday ? 'bg-[#0F766E]' : 'bg-[#CCFBF1] group-hover:bg-[#5EEAD4]'}" style="height: ${pct}%"></div>
+                      <span class="text-[11px] ${isToday ? 'font-semibold text-[#0F172A]' : 'text-[#64748B]'}">${d.label}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Status Breakdown -->
+            <div class="hms-card p-5 flex flex-col justify-between">
+              <div>
+                <h2 class="text-sm font-semibold text-[#0F172A]">${t('status_breakdown')}</h2>
+                <p class="text-xs text-[#64748B] mb-5">Current status distribution</p>
+                <div class="space-y-3.5">
+                  ${[
+                    { label: 'Confirmed', count: statusCounts.Confirmed, color: 'bg-emerald-600' },
+                    { label: 'Completed', count: statusCounts.Completed, color: 'bg-blue-600' },
+                    { label: 'Pending', count: statusCounts.Pending, color: 'bg-amber-500' },
+                    { label: 'Cancelled', count: statusCounts.Cancelled, color: 'bg-rose-500' }
+                  ].map(s => `
+                    <div>
+                      <div class="flex items-center justify-between text-xs mb-1">
+                        <span class="text-[#475569] font-medium">${s.label}</span>
+                        <span class="tabular-nums text-[#0F172A] font-semibold">${s.count} <span class="text-[#94A3B8] font-normal">(${Math.round((s.count / totalAppts) * 100)}%)</span></span>
+                      </div>
+                      <div class="w-full h-1.5 bg-[#F1F5F9] rounded-full overflow-hidden">
+                        <div class="h-full ${s.color} rounded-full" style="width: ${Math.round((s.count / totalAppts) * 100)}%"></div>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="mt-5 pt-4 border-t border-[#E2E8F0] flex items-center justify-between text-xs">
+                <span class="text-[#64748B]">Paid vs Unpaid Bills</span>
+                <span class="font-semibold tabular-nums">
+                  <span class="text-[#047857]">${db.bills.filter(b => b.status === 'Paid').length} Paid</span>
+                  <span class="text-[#CBD5E1] mx-1">/</span>
+                  <span class="text-[#B45309]">${db.bills.filter(b => b.status === 'Unpaid').length} Unpaid</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Today's Appointments Table -->
+          <div class="hms-card overflow-hidden">
+            <div class="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-semibold text-[#0F172A]">${t('todays_appointments')}</h2>
+                <p class="text-xs text-[#64748B] tabular-nums">${today}</p>
+              </div>
+              <button onclick="navigate('appointments')" class="text-xs font-medium text-[#0F766E] hover:underline">View all &rarr;</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th class="py-3 px-5">ID</th>
+                    <th class="py-3 px-5">Patient</th>
+                    <th class="py-3 px-5">Doctor</th>
+                    <th class="py-3 px-5">Time</th>
+                    <th class="py-3 px-5">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#E2E8F0]">
+                  ${todayAppts.length ? todayAppts.map(a => {
+                    const p = db.patients.find(x => x.patient_id === a.patient_id);
+                    const d = db.doctors.find(x => x.doctor_id === a.doctor_id);
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="py-3 px-5 font-mono text-xs text-[#475569] tabular-nums">${escapeHtml(a.appointment_id)}</td>
+                        <td class="py-3 px-5 font-medium text-[#0F172A]">${escapeHtml(p ? p.name : a.patient_id)}</td>
+                        <td class="py-3 px-5 text-[#475569]">${escapeHtml(d ? d.name : a.doctor_id)}</td>
+                        <td class="py-3 px-5 tabular-nums text-[#475569]">${escapeHtml(a.time)}</td>
+                        <td class="py-3 px-5">
+                          <select onchange="updateAppointmentStatus('${a.appointment_id}', this.value)" class="text-xs font-medium rounded-full px-2.5 py-1 border cursor-pointer focus:outline-none badge-${a.status.toLowerCase()}">
+                            ${['Pending', 'Confirmed', 'Completed', 'Cancelled'].map(st => `<option value="${st}" ${a.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                          </select>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') : `<tr><td colspan="5" class="py-8 text-center text-xs text-[#94A3B8]">No appointments scheduled for today.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('main-content').innerHTML = html;
+    }
+
+    /***********************************************************
+     * 10. PATIENTS MODULE (CRUD + Profile Slide-Over Drawer)
+     ***********************************************************/
+    function renderPatientsView() {
+      const f = state.filters;
+      const list = db.patients.filter(p => {
+        const q = f.patientSearch.toLowerCase();
+        const matchQ = !q || p.name.toLowerCase().includes(q) || p.patient_id.toLowerCase().includes(q) || p.phone.toLowerCase().includes(q);
+        const matchB = !f.patientBlood || p.blood_group === f.patientBlood;
+        const matchS = !f.patientStatus || p.admission_status === f.patientStatus;
+        return matchQ && matchB && matchS;
+      });
+
+      const html = `
+        <div class="space-y-4 fade-in">
+          <!-- Filter Bar -->
+          <div class="hms-card p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+            <div class="relative flex-1 max-w-md">
+              <svg class="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" value="${escapeHtml(f.patientSearch)}" oninput="state.filters.patientSearch=this.value; renderPatientsView()" placeholder="${t('search_patients')}" class="hms-input pl-9" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="state.filters.patientBlood=this.value; renderPatientsView()" class="hms-input w-auto text-xs">
+                <option value="">${t('all_blood_groups')}</option>
+                ${['A+','A-','B+','B-','O+','O-','AB+','AB-'].map(bg => `<option value="${bg}" ${f.patientBlood===bg?'selected':''}>${bg}</option>`).join('')}
+              </select>
+              <div class="inline-flex rounded-lg border border-[#E2E8F0] p-0.5 bg-[#F8FAFC]">
+                ${['','Outpatient','Admitted','Discharged'].map(st => `
+                  <button onclick="state.filters.patientStatus='${st}'; renderPatientsView()" class="px-2.5 py-1 rounded-md text-xs font-medium transition ${f.patientStatus===st ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B] hover:text-[#0F172A]'}">${st || 'All'}</button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Table -->
+          <div class="hms-card overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th class="py-3 px-4">Patient ID</th>
+                    <th class="py-3 px-4">Name</th>
+                    <th class="py-3 px-4">Age / Gender</th>
+                    <th class="py-3 px-4">Blood</th>
+                    <th class="py-3 px-4">Phone</th>
+                    <th class="py-3 px-4">Status</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#E2E8F0]">
+                  ${list.length ? list.map(p => `
+                    <tr class="hover:bg-slate-50/70 transition">
+                      <td class="py-3 px-4 font-mono text-xs text-[#475569] tabular-nums">${escapeHtml(p.patient_id)}</td>
+                      <td class="py-3 px-4">
+                        <button onclick="openPatientProfile('${p.patient_id}')" class="font-medium text-[#0F172A] hover:text-[#0F766E] text-left">${escapeHtml(p.name)}</button>
+                        <div class="text-[11px] text-[#64748B] truncate max-w-[220px]">${escapeHtml(p.address)}</div>
+                      </td>
+                      <td class="py-3 px-4 text-[#475569] tabular-nums">${p.age} yrs &middot; ${escapeHtml(p.gender)}</td>
+                      <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-slate-100 text-[#0F172A] text-xs font-semibold tabular-nums">${escapeHtml(p.blood_group)}</span></td>
+                      <td class="py-3 px-4 text-xs text-[#475569] tabular-nums">${escapeHtml(p.phone)}</td>
+                      <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium badge-${p.admission_status.toLowerCase()}">${escapeHtml(p.admission_status)}</span></td>
+                      <td class="py-3 px-4 text-right whitespace-nowrap">
+                        <button onclick="openPatientProfile('${p.patient_id}')" class="text-xs font-medium text-[#0F766E] hover:underline mr-3">View</button>
+                        ${can('patient_edit') ? `<button onclick="openPatientModal('${p.patient_id}')" class="text-xs font-medium text-[#475569] hover:text-[#0F172A] mr-3">Edit</button>` : ''}
+                        ${can('patient_delete') ? `<button onclick="confirmDeletePatient('${p.patient_id}')" class="text-xs font-medium text-[#B91C1C] hover:underline">Delete</button>` : ''}
+                      </td>
+                    </tr>
+                  `).join('') : `<tr><td colspan="7" class="py-12 text-center text-xs text-[#94A3B8]">${t('no_records')} — ${t('no_records_sub')}</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('main-content').innerHTML = html;
+    }
+
+    function openPatientModal(patientId = null) {
+      const p = patientId ? db.patients.find(x => x.patient_id === patientId) : null;
+      openModal(p ? `Edit Patient (${p.patient_id})` : t('register_patient'), `
+        <form onsubmit="savePatient(event, '${patientId || ''}')" novalidate class="space-y-4">
+          <div id="form-err" class="hidden p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-medium"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-[#475569] mb-1">Full Name *</label>
+              <input id="pt-name" type="text" class="hms-input" value="${escapeHtml(p?.name || '')}" placeholder="e.g. Md. Arif Hossain" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#475569] mb-1">Age *</label>
+              <input id="pt-age" type="number" min="0" max="130" class="hms-input tabular-nums" value="${p?.age ?? ''}" placeholder="e.g. 34" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#475569] mb-1">Gender</label>
+              <select id="pt-gender" class="hms-input">
+                ${['Male','Female','Other'].map(g => `<option value="${g}" ${p?.gender===g?'selected':''}>${g}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#475569] mb-1">Blood Group</label>
+              <select id="pt-blood" class="hms-input">
+                ${['A+','A-','B+','B-','O+','O-','AB+','AB-'].map(bg => `<option value="${bg}" ${p?.blood_group===bg?'selected':''}>${bg}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#475569] mb-1">Admission Status</label>
+              <select id="pt-status" class="hms-input">
+                ${['Outpatient','Admitted','Discharged'].map(st => `<option value="${st}" ${p?.admission_status===st?'selected':''}>${st}</option>`).join('')}
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-[#475569] mb-1">Phone Number *</label>
+              <input id="pt-phone" type="text" class="hms-input tabular-nums" value="${escapeHtml(p?.phone || '')}" placeholder="+880 17XX-XXXXXX" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-[#475569] mb-1">Address *</label>
+              <input id="pt-address" type="text" class="hms-input" value="${escapeHtml(p?.address || '')}" placeholder="House, Road, Area, Dhaka" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0]">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-lg border border-[#E2E8F0] text-xs font-medium text-[#475569] hover:bg-slate-50">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-[#0F766E] hover:bg-[#0D9488] text-white text-xs font-medium transition">${p ? 'Save Changes' : 'Register Patient'}</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function savePatient(e, existingId) {
+      e.preventDefault();
+      const name = document.getElementById('pt-name').value.trim();
+      const age = parseInt(document.getElementById('pt-age').value, 10);
+      const gender = document.getElementById('pt-gender').value;
+      const blood_group = document.getElementById('pt-blood').value;
+      const admission_status = document.getElementById('pt-status').value;
+      const phone = document.getElementById('pt-phone').value.trim();
+      const address = document.getElementById('pt-address').value.trim();
+
+      const err = document.getElementById('form-err');
+      if (!name || isNaN(age) || age < 0 || !phone || !address) {
+        err.textContent = 'Validation Error (TC-01): Please fill in all required fields accurately.';
+        err.classList.remove('hidden');
+        logApi('POST', '/api/patients', 400, 'Validation failed: missing required patient fields');
+        return;
+      }
+
+      if (existingId) {
+        const idx = db.patients.findIndex(x => x.patient_id === existingId);
+        if (idx > -1) {
+          db.patients[idx] = { ...db.patients[idx], name, age, gender, blood_group, admission_status, phone, address };
+          logApi('PATCH', `/api/patients/${existingId}`, 200, `Updated patient ${name}`);
+          showToast(`Updated patient ${existingId}`, 'success');
+        }
+      } else {
+        const maxNum = db.patients.reduce((m, x) => Math.max(m, parseInt(x.patient_id.split('-')[1] || '1000', 10)), 1000);
+        const newId = `PT-${maxNum + 1}`;
+        db.patients.unshift({ patient_id: newId, name, age, gender, blood_group, admission_status, phone, address });
+        logApi('POST', '/api/patients', 201, `Created patient ${newId} (${name})`);
+        showToast(`Registered patient ${newId}`, 'success');
+      }
+      saveDB();
+      closeModal();
+      renderActiveView();
+    }
+
+    function confirmDeletePatient(patientId) {
+      const p = db.patients.find(x => x.patient_id === patientId);
+      openConfirmDelete('Delete Patient Record', `Are you sure you want to permanently remove ${p?.name || patientId} (${patientId})?`, () => {
+        db.patients = db.patients.filter(x => x.patient_id !== patientId);
+        saveDB();
+        logApi('DELETE', `/api/patients/${patientId}`, 200, `Deleted patient record ${patientId}`);
+        showToast(`Deleted patient ${patientId}`, 'info');
+        renderActiveView();
+      });
+    }
+
+    function openPatientProfile(patientId) {
+      const p = db.patients.find(x => x.patient_id === patientId);
+      if (!p) return;
+      const appts = db.appointments.filter(a => a.patient_id === patientId);
+      const bills = db.bills.filter(b => b.patient_id === patientId);
+
+      document.getElementById('drawer-title').textContent = `${p.name} (${p.patient_id})`;
+      document.getElementById('drawer-body').innerHTML = `
+        <div class="space-y-6">
+          <div class="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-0.5 rounded-full font-medium badge-${p.admission_status.toLowerCase()}">${escapeHtml(p.admission_status)}</span>
+              <span class="font-semibold px-2 py-0.5 rounded bg-white border border-[#E2E8F0]">Blood: ${escapeHtml(p.blood_group)}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-2 text-[#475569]">
+              <div><span class="text-[#94A3B8] block">Age / Gender</span><span class="font-medium text-[#0F172A]">${p.age} yrs, ${escapeHtml(p.gender)}</span></div>
+              <div><span class="text-[#94A3B8] block">Phone</span><span class="font-medium text-[#0F172A] tabular-nums">${escapeHtml(p.phone)}</span></div>
+              <div class="col-span-2"><span class="text-[#94A3B8] block">Address</span><span class="font-medium text-[#0F172A]">${escapeHtml(p.address)}</span></div>
+            </div>
+          </div>
+
+          <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-2.5">Visit &amp; Appointment History (${appts.length})</h4>
+            <div class="space-y-2">
+              ${appts.length ? appts.map(a => {
+                const d = db.doctors.find(x => x.doctor_id === a.doctor_id);
+                return `
+                  <div class="p-3 rounded-lg border border-[#E2E8F0] flex items-center justify-between text-xs">
+                    <div>
+                      <div class="font-medium text-[#0F172A]">${escapeHtml(d ? d.name : a.doctor_id)}</div>
+                      <div class="text-[#64748B] tabular-nums mt-0.5">${escapeHtml(a.date)} at ${escapeHtml(a.time)} &middot; ${escapeHtml(a.appointment_id)}</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-medium badge-${a.status.toLowerCase()}">${escapeHtml(a.status)}</span>
+                  </div>
+                `;
+              }).join('') : `<div class="text-xs text-[#94A3B8] py-3">No appointments recorded.</div>`}
+            </div>
+          </div>
+
+          <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-2.5">Billing &amp; Invoices (${bills.length})</h4>
+            <div class="space-y-2">
+              ${bills.length ? bills.map(b => `
+                <div class="p-3 rounded-lg border border-[#E2E8F0] flex items-center justify-between text-xs">
+                  <div>
+                    <div class="font-medium text-[#0F172A] tabular-nums">${escapeHtml(b.bill_id)} &mdash; ${formatBDT(b.total_amount)}</div>
+                    <div class="text-[#64748B] tabular-nums mt-0.5">${escapeHtml(b.date)}</div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-medium badge-${b.status.toLowerCase()}">${escapeHtml(b.status)}</span>
+                    <button onclick="openInvoiceModal('${b.bill_id}')" class="text-[#0F766E] font-medium hover:underline">Invoice</button>
+                  </div>
+                </div>
+              `).join('') : `<div class="text-xs text-[#94A3B8] py-3">No bills generated yet.</div>`}
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('drawer-overlay').classList.remove('hidden');
+    }
+
+    function closeProfileDrawer() {
+      document.getElementById('drawer-overlay').classList.add('hidden');
+    }
+
+    /***********************************************************
+     * 11. DOCTORS MODULE (Grid / Table Toggle + Admin CRUD)
+     ***********************************************************/
+    function renderDoctorsView() {
+      const f = state.filters;
+      const specs = [...new Set(db.doctors.map(d => d.specialization))];
+      const list = db.doctors.filter(d => {
+        const q = f.doctorSearch.toLowerCase();
+        const matchQ = !q || d.name.toLowerCase().includes(q) || d.doctor_id.toLowerCase().includes(q) || d.specialization.toLowerCase().includes(q);
+        const matchS = !f.doctorSpec || d.specialization === f.doctorSpec;
+        return matchQ && matchS;
+      });
+
+      const bodyHtml = state.doctorViewMode === 'grid'
+        ? `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${list.map(d => `
+              <div class="hms-card p-5 flex flex-col justify-between">
+                <div>
+                  <div class="flex items-start justify-between gap-2 mb-3">
+                    <div>
+                      <span class="text-[11px] font-mono text-[#64748B]">${escapeHtml(d.doctor_id)}</span>
+                      <h3 class="text-sm font-semibold text-[#0F172A] mt-0.5">${escapeHtml(d.name)}</h3>
+                      <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]">${escapeHtml(d.specialization)}</span>
+                    </div>
+                    <div class="text-right">
+                      <div class="text-[11px] text-[#64748B]">Consultation</div>
+                      <div class="text-sm font-semibold tabular-nums text-[#0F172A]">${formatBDT(d.fee)}</div>
+                    </div>
+                  </div>
+                  <div class="space-y-1.5 text-xs text-[#475569] pt-3 border-t border-[#E2E8F0]">
+                    <div class="flex items-center gap-2"><svg class="w-3.5 h-3.5 text-[#94A3B8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>${escapeHtml(d.schedule)}</span></div>
+                    <div class="flex items-center gap-2"><svg class="w-3.5 h-3.5 text-[#94A3B8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72"/></svg><span class="tabular-nums">${escapeHtml(d.phone)}</span></div>
+                  </div>
+                </div>
+                ${can('doctor_edit') ? `
+                  <div class="mt-4 pt-3 border-t border-[#E2E8F0] flex justify-end gap-3 text-xs">
+                    <button onclick="openDoctorModal('${d.doctor_id}')" class="font-medium text-[#475569] hover:text-[#0F172A]">Edit</button>
+                    <button onclick="confirmDeleteDoctor('${d.doctor_id}')" class="font-medium text-[#B91C1C] hover:underline">Delete</button>
+                  </div>` : `<div class="mt-4 pt-3 border-t border-[#E2E8F0] text-[11px] text-[#94A3B8]">Read-only schedule (${state.user.role})</div>`}
+              </div>
+            `).join('')}
+          </div>`
+        : `<div class="hms-card overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th class="py-3 px-4">Doctor ID</th>
+                    <th class="py-3 px-4">Name</th>
+                    <th class="py-3 px-4">Specialization</th>
+                    <th class="py-3 px-4">Schedule</th>
+                    <th class="py-3 px-4">Fee</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#E2E8F0]">
+                  ${list.map(d => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-3 px-4 font-mono text-xs text-[#475569]">${escapeHtml(d.doctor_id)}</td>
+                      <td class="py-3 px-4 font-medium text-[#0F172A]">${escapeHtml(d.name)}</td>
+                      <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]">${escapeHtml(d.specialization)}</span></td>
+                      <td class="py-3 px-4 text-xs text-[#475569]">${escapeHtml(d.schedule)}</td>
+                      <td class="py-3 px-4 font-semibold tabular-nums text-[#0F172A]">${formatBDT(d.fee)}</td>
+                      <td class="py-3 px-4 text-right whitespace-nowrap text-xs">
+                        ${can('doctor_edit') ? `<button onclick="openDoctorModal('${d.doctor_id}')" class="font-medium text-[#475569] hover:text-[#0F172A] mr-3">Edit</button><button onclick="confirmDeleteDoctor('${d.doctor_id}')" class="font-medium text-[#B91C1C] hover:underline">Delete</button>` : `<span class="text-[#94A3B8]">Read-only</span>`}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-4 fade-in">
+          <div class="hms-card p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+            <div class="relative flex-1 max-w-md">
+              <svg class="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" value="${escapeHtml(f.doctorSearch)}" oninput="state.filters.doctorSearch=this.value; renderDoctorsView()" placeholder="${t('search_doctors')}" class="hms-input pl-9" />
+            </div>
+            <div class="flex items-center gap-2">
+              <select onchange="state.filters.doctorSpec=this.value; renderDoctorsView()" class="hms-input w-auto text-xs">
+                <option value="">${t('all_specializations')}</option>
+                ${specs.map(s => `<option value="${escapeHtml(s)}" ${f.doctorSpec===s?'selected':''}>${escapeHtml(s)}</option>`).join('')}
+              </select>
+              <div class="inline-flex rounded-lg border border-[#E2E8F0] p-0.5 bg-[#F8FAFC]">
+                <button onclick="state.doctorViewMode='grid'; renderDoctorsView()" class="px-2.5 py-1 rounded-md text-xs font-medium ${state.doctorViewMode==='grid'?'bg-white text-[#0F172A] shadow-sm':'text-[#64748B]'}">Grid</button>
+                <button onclick="state.doctorViewMode='table'; renderDoctorsView()" class="px-2.5 py-1 rounded-md text-xs font-medium ${state.doctorViewMode==='table'?'bg-white text-[#0F172A] shadow-sm':'text-[#64748B]'}">Table</button>
+              </div>
+            </div>
+          </div>
+          ${list.length ? bodyHtml : `<div class="hms-card py-12 text-center text-xs text-[#94A3B8]">${t('no_records')}</div>`}
+        </div>
+      `;
+    }
+
+    function openDoctorModal(doctorId = null) {
+      const d = doctorId ? db.doctors.find(x => x.doctor_id === doctorId) : null;
+      openModal(d ? `Edit Doctor (${d.doctor_id})` : t('add_doctor'), `
+        <form onsubmit="saveDoctor(event, '${doctorId || ''}')" novalidate class="space-y-4">
+          <div id="doc-err" class="hidden p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-medium"></div>
+          <div>
+            <label class="block text-xs font-medium text-[#475569] mb-1">Doctor Name *</label>
+            <input id="doc-name" type="text" class="hms-input" value="${escapeHtml(d?.name || '')}" placeholder="e.g. Dr. Kamrul Islam" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-[#475569] mb-1">Specialization *</label>
+              <input id="doc-spec" type="text" class="hms-input" value="${escapeHtml(d?.specialization || '')}" placeholder="e.g. Cardiology" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#475569] mb-1">Consultation Fee (৳) *</label>
+              <input id="doc-fee" type="number" min="0" class="hms-input tabular-nums" value="${d?.fee ?? ''}" placeholder="1000" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#475569] mb-1">Chamber Schedule *</label>
+            <input id="doc-schedule" type="text" class="hms-input" value="${escapeHtml(d?.schedule || '')}" placeholder="Sun–Thu, 4:00 PM – 9:00 PM" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#475569] mb-1">Phone *</label>
+            <input id="doc-phone" type="text" class="hms-input tabular-nums" value="${escapeHtml(d?.phone || '')}" placeholder="+880 17XX-XXXXXX" />
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0]">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-lg border border-[#E2E8F0] text-xs font-medium text-[#475569]">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-[#0F766E] hover:bg-[#0D9488] text-white text-xs font-medium">${d ? 'Save Changes' : 'Add Doctor'}</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveDoctor(e, existingId) {
+      e.preventDefault();
+      const name = document.getElementById('doc-name').value.trim();
+      const specialization = document.getElementById('doc-spec').value.trim();
+      const fee = Number(document.getElementById('doc-fee').value);
+      const schedule = document.getElementById('doc-schedule').value.trim();
+      const phone = document.getElementById('doc-phone').value.trim();
+      if (!name || !specialization || !fee || !schedule || !phone) {
+        const err = document.getElementById('doc-err');
+        err.textContent = 'Validation Error (TC-01): All fields are required.';
+        err.classList.remove('hidden');
+        return;
+      }
+      if (existingId) {
+        const idx = db.doctors.findIndex(x => x.doctor_id === existingId);
+        if (idx > -1) db.doctors[idx] = { ...db.doctors[idx], name, specialization, fee, schedule, phone };
+        logApi('PATCH', `/api/doctors/${existingId}`, 200, `Updated doctor ${name}`);
+        showToast(`Updated ${name}`, 'success');
+      } else {
+        const maxNum = db.doctors.reduce((m, x) => Math.max(m, parseInt(x.doctor_id.split('-')[1] || '100', 10)), 100);
+        const newId = `DR-${maxNum + 1}`;
+        db.doctors.push({ doctor_id: newId, name, specialization, fee, schedule, phone });
+        logApi('POST', '/api/doctors', 201, `Added doctor ${newId} (${name})`);
+        showToast(`Added ${name}`, 'success');
+      }
+      saveDB();
+      closeModal();
+      renderActiveView();
+    }
+
+    function confirmDeleteDoctor(doctorId) {
+      const d = db.doctors.find(x => x.doctor_id === doctorId);
+      openConfirmDelete('Delete Doctor', `Remove ${d?.name || doctorId} from the directory?`, () => {
+        db.doctors = db.doctors.filter(x => x.doctor_id !== doctorId);
+        saveDB();
+        logApi('DELETE', `/api/doctors/${doctorId}`, 200, `Deleted doctor ${doctorId}`);
+        showToast(`Deleted ${doctorId}`, 'info');
+        renderActiveView();
+      });
+    }
+
+    /***********************************************************
+     * 12. APPOINTMENTS MODULE + CONFLICT PREVENTION (TC-03)
+     ***********************************************************/
+    function renderAppointmentsView() {
+      const f = state.filters;
+      const list = db.appointments.filter(a => {
+        const p = db.patients.find(x => x.patient_id === a.patient_id);
+        const d = db.doctors.find(x => x.doctor_id === a.doctor_id);
+        const q = f.apptSearch.toLowerCase();
+        const matchQ = !q || a.appointment_id.toLowerCase().includes(q) || (p && p.name.toLowerCase().includes(q)) || (d && d.name.toLowerCase().includes(q));
+        const matchS = !f.apptStatus || a.status === f.apptStatus;
+        const matchD = !f.apptDoctor || a.doctor_id === f.apptDoctor;
+        const matchDate = !f.apptDate || a.date === f.apptDate;
+        return matchQ && matchS && matchD && matchDate;
+      });
+
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-4 fade-in">
+          <div class="hms-card p-4 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+            <div class="relative flex-1 max-w-md">
+              <svg class="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" value="${escapeHtml(f.apptSearch)}" oninput="state.filters.apptSearch=this.value; renderAppointmentsView()" placeholder="${t('search_appts')}" class="hms-input pl-9" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="state.filters.apptStatus=this.value; renderAppointmentsView()" class="hms-input w-auto text-xs">
+                <option value="">${t('all_statuses')}</option>
+                ${['Pending','Confirmed','Completed','Cancelled'].map(st => `<option value="${st}" ${f.apptStatus===st?'selected':''}>${st}</option>`).join('')}
+              </select>
+              <select onchange="state.filters.apptDoctor=this.value; renderAppointmentsView()" class="hms-input w-auto text-xs">
+                <option value="">${t('all_doctors')}</option>
+                ${db.doctors.map(d => `<option value="${d.doctor_id}" ${f.apptDoctor===d.doctor_id?'selected':''}>${escapeHtml(d.name)}</option>`).join('')}
+              </select>
+              <input type="date" value="${escapeHtml(f.apptDate)}" onchange="state.filters.apptDate=this.value; renderAppointmentsView()" class="hms-input w-auto text-xs tabular-nums" />
+              ${f.apptDate ? `<button onclick="state.filters.apptDate=''; renderAppointmentsView()" class="text-xs text-[#64748B] hover:text-[#0F172A]">Clear</button>` : ''}
+            </div>
+          </div>
+
+          <div class="hms-card overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th class="py-3 px-4">Appointment ID</th>
+                    <th class="py-3 px-4">Patient</th>
+                    <th class="py-3 px-4">Doctor</th>
+                    <th class="py-3 px-4">Date</th>
+                    <th class="py-3 px-4">Time</th>
+                    <th class="py-3 px-4">Status</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#E2E8F0]">
+                  ${list.length ? list.map(a => {
+                    const p = db.patients.find(x => x.patient_id === a.patient_id);
+                    const d = db.doctors.find(x => x.doctor_id === a.doctor_id);
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="py-3 px-4 font-mono text-xs text-[#475569] tabular-nums">${escapeHtml(a.appointment_id)}</td>
+                        <td class="py-3 px-4 font-medium text-[#0F172A]">${escapeHtml(p ? p.name : a.patient_id)}</td>
+                        <td class="py-3 px-4 text-[#475569]">${escapeHtml(d ? d.name : a.doctor_id)}</td>
+                        <td class="py-3 px-4 tabular-nums text-xs text-[#475569]">${escapeHtml(a.date)}</td>
+                        <td class="py-3 px-4 tabular-nums text-xs font-medium text-[#0F172A]">${escapeHtml(a.time)}</td>
+                        <td class="py-3 px-4">
+                          <select onchange="updateAppointmentStatus('${a.appointment_id}', this.value)" class="text-xs font-medium rounded-full px-2.5 py-1 border cursor-pointer focus:outline-none badge-${a.status.toLowerCase()}">
+                            ${['Pending','Confirmed','Completed','Cancelled'].map(st => `<option value="${st}" ${a.status===st?'selected':''}>${st}</option>`).join('')}
+                          </select>
+                        </td>
+                        <td class="py-3 px-4 text-right text-xs whitespace-nowrap">
+                          ${can('appt_edit') ? `<button onclick="openAppointmentModal('${a.appointment_id}')" class="font-medium text-[#475569] hover:text-[#0F172A] mr-3">Reschedule</button>` : ''}
+                          ${can('appt_delete') ? `<button onclick="confirmDeleteAppt('${a.appointment_id}')" class="font-medium text-[#B91C1C] hover:underline">Delete</button>` : ''}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') : `<tr><td colspan="7" class="py-12 text-center text-xs text-[#94A3B8]">${t('no_records')}</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateAppointmentStatus(id, newStatus) {
+      const idx = db.appointments.findIndex(x => x.appointment_id === id);
+      if (idx === -1) return;
+      db.appointments[idx].status = newStatus;
+      saveDB();
+      logApi('PATCH', `/api/appointments/${id}`, 200, `Status updated to ${newStatus}`);
+      showToast(`Appointment ${id} marked ${newStatus}`, 'success');
+      renderActiveView();
+    }
+
+    function openAppointmentModal(existingId = null) {
+      const a = existingId ? db.appointments.find(x => x.appointment_id === existingId) : null;
+      openModal(a ? `Reschedule (${a.appointment_id})` : t('book_appointment'), `
+        <form onsubmit="saveAppointment(event, '${existingId || ''}')" novalidate class="space-y-4">
+          <div id="appt-conflict-box" class="hidden p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs space-y-2">
+            <div class="font-semibold flex items-center gap-1.5">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span>Conflict Detected (409 Conflict &middot; TC-03)</span>
+            </div>
+            <div id="appt-conflict-msg"></div>
+            <div id="appt-slot-suggestions" class="flex flex-wrap gap-1.5 pt-1"></div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#475569] mb-1">Patient *</label>
+            <select id="ap-patient" class="hms-input">
+              ${db.patients.map(p => `<option value="${p.patient_id}" ${a?.patient_id===p.patient_id?'selected':''}>${p.patient_id} — ${escapeHtml(p.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#475569] mb-1">Doctor *</label>
+            <select id="ap-doctor" onchange="checkApptSlotsPreview('${existingId || ''}')" class="hms-input">
+              ${db.doctors.map(d => `<option value="${d.doctor_id}" ${a?.doctor_id===d.doctor_id?'selected':''}>${escapeHtml(d.name)} (${escapeHtml(d.specialization)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-[#475569] mb-1">Date *</label>
+              <input id="ap-date" type="date" onchange="checkApptSlotsPreview('${existingId || ''}')" value="${a?.date || getTodayISO()}" class="hms-input tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#475569] mb-1">Time Slot *</label>
+              <select id="ap-time" class="hms-input tabular-nums">
+                ${TIME_SLOTS.map(slot => `<option value="${slot}" ${a?.time===slot?'selected':''}>${slot}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#475569] mb-1">Status</label>
+            <select id="ap-status" class="hms-input">
+              ${['Pending','Confirmed','Completed','Cancelled'].map(st => `<option value="${st}" ${(a?.status||'Confirmed')===st?'selected':''}>${st}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0]">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-lg border border-[#E2E8F0] text-xs font-medium text-[#475569]">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-[#0F766E] hover:bg-[#0D9488] text-white text-xs font-medium">${a ? 'Save Changes' : 'Book Appointment'}</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function checkApptSlotsPreview() {
+      document.getElementById('appt-conflict-box')?.classList.add('hidden');
+    }
+
+    function pickSuggestedSlot(slot) {
+      document.getElementById('ap-time').value = slot;
+      document.getElementById('appt-conflict-box').classList.add('hidden');
+    }
+
+    function saveAppointment(e, existingId) {
+      e.preventDefault();
+      const patient_id = document.getElementById('ap-patient').value;
+      const doctor_id = document.getElementById('ap-doctor').value;
+      const date = document.getElementById('ap-date').value;
+      const time = document.getElementById('ap-time').value;
+      const status = document.getElementById('ap-status').value;
+
+      // TC-03: Real-Time Conflict Prevention Engine
+      const conflict = db.appointments.find(x =>
+        x.appointment_id !== existingId &&
+        x.status !== 'Cancelled' &&
+        x.doctor_id === doctor_id &&
+        x.date === date &&
+        x.time === time
+      );
+
+      if (conflict && status !== 'Cancelled') {
+        const conflictPatient = db.patients.find(p => p.patient_id === conflict.patient_id);
+        const box = document.getElementById('appt-conflict-box');
+        document.getElementById('appt-conflict-msg').textContent = `Doctor is already booked at ${time} on ${date} (${conflict.appointment_id} — ${conflictPatient ? conflictPatient.name : conflict.patient_id}). Select an available slot below:`;
+        const bookedSlots = new Set(db.appointments.filter(x => x.doctor_id === doctor_id && x.date === date && x.status !== 'Cancelled').map(x => x.time));
+        const freeSlots = TIME_SLOTS.filter(s => !bookedSlots.has(s));
+        document.getElementById('appt-slot-suggestions').innerHTML = freeSlots.length
+          ? freeSlots.map(s => `<button type="button" onclick="pickSuggestedSlot('${s}')" class="px-2 py-1 rounded bg-white border border-[#99F6E4] text-[#0F766E] font-mono text-[11px] hover:bg-[#F0FDFA]">${s}</button>`).join('')
+          : `<span class="text-[11px]">No open slots remaining on this date.</span>`;
+        box.classList.remove('hidden');
+        logApi('POST', '/api/appointments', 409, `Conflict: ${doctor_id} already booked on ${date} at ${time}`);
+        showToast('Booking blocked: Time slot conflict (409 Conflict)', 'error');
+        return;
+      }
+
+      if (existingId) {
+        const idx = db.appointments.findIndex(x => x.appointment_id === existingId);
+        if (idx > -1) db.appointments[idx] = { ...db.appointments[idx], patient_id, doctor_id, date, time, status };
+        logApi('PATCH', `/api/appointments/${existingId}`, 200, `Rescheduled to ${date} ${time}`);
+        showToast(`Rescheduled ${existingId}`, 'success');
+      } else {
+        const maxNum = db.appointments.reduce((m, x) => Math.max(m, parseInt(x.appointment_id.split('-')[1] || '2000', 10)), 2000);
+        const newId = `AP-${maxNum + 1}`;
+        db.appointments.unshift({ appointment_id: newId, patient_id, doctor_id, date, time, status });
+        logApi('POST', '/api/appointments', 201, `Booked ${newId} for ${doctor_id} on ${date} ${time}`);
+        showToast(`Appointment ${newId} booked successfully`, 'success');
+      }
+      saveDB();
+      closeModal();
+      renderActiveView();
+    }
+
+    function confirmDeleteAppt(id) {
+      openConfirmDelete('Delete Appointment', `Remove appointment ${id}?`, () => {
+        db.appointments = db.appointments.filter(x => x.appointment_id !== id);
+        saveDB();
+        logApi('DELETE', `/api/appointments/${id}`, 200, `Deleted appointment ${id}`);
+        showToast(`Deleted ${id}`, 'info');
+        renderActiveView();
+      });
+    }
+
+    /***********************************************************
+     * 13. BILLING & PRINTABLE INVOICE MODULE (TC-05)
+     ***********************************************************/
+    function renderBillingView() {
+      const f = state.filters;
+      const list = db.bills.filter(b => {
+        const p = db.patients.find(x => x.patient_id === b.patient_id);
+        const q = f.billSearch.toLowerCase();
+        const matchQ = !q || b.bill_id.toLowerCase().includes(q) || (p && p.name.toLowerCase().includes(q));
+        const matchS = !f.billStatus || b.status === f.billStatus;
+        return matchQ && matchS;
+      });
+      const paidTotal = db.bills.filter(b => b.status === 'Paid').reduce((s, b) => s + Number(b.total_amount), 0);
+      const unpaidTotal = db.bills.filter(b => b.status === 'Unpaid').reduce((s, b) => s + Number(b.total_amount), 0);
+
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-4 fade-in">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="hms-card p-4">
+              <div class="text-xs text-[#64748B]">Total Billed</div>
+              <div class="text-xl font-semibold tabular-nums text-[#0F172A] mt-1">${formatBDT(paidTotal + unpaidTotal)}</div>
+            </div>
+            <div class="hms-card p-4">
+              <div class="text-xs text-[#047857]">Collected (Paid)</div>
+              <div class="text-xl font-semibold tabular-nums text-[#047857] mt-1">${formatBDT(paidTotal)}</div>
+            </div>
+            <div class="hms-card p-4">
+              <div class="text-xs text-[#B45309]">Outstanding (Unpaid)</div>
+              <div class="text-xl font-semibold tabular-nums text-[#B45309] mt-1">${formatBDT(unpaidTotal)}</div>
+            </div>
+          </div>
+
+          <div class="hms-card p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+            <div class="relative flex-1 max-w-md">
+              <svg class="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" value="${escapeHtml(f.billSearch)}" oninput="state.filters.billSearch=this.value; renderBillingView()" placeholder="Search invoice ID or patient..." class="hms-input pl-9" />
+            </div>
+            <div class="inline-flex rounded-lg border border-[#E2E8F0] p-0.5 bg-[#F8FAFC]">
+              ${['','Paid','Unpaid'].map(st => `<button onclick="state.filters.billStatus='${st}'; renderBillingView()" class="px-3 py-1 rounded-md text-xs font-medium ${f.billStatus===st?'bg-white text-[#0F172A] shadow-sm':'text-[#64748B]'}">${st || 'All'}</button>`).join('')}
+            </div>
+          </div>
+
+          <div class="hms-card overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th class="py-3 px-4">Bill ID</th>
+                    <th class="py-3 px-4">Patient</th>
+                    <th class="py-3 px-4">Date</th>
+                    <th class="py-3 px-4">Consult</th>
+                    <th class="py-3 px-4">Room</th>
+                    <th class="py-3 px-4">Lab &amp; Meds</th>
+                    <th class="py-3 px-4">Total</th>
+                    <th class="py-3 px-4">Status</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#E2E8F0]">
+                  ${list.length ? list.map(b => {
+                    const p = db.patients.find(x => x.patient_id === b.patient_id);
+                    const extra = (Number(b.lab_test_fee) || 0) + (Number(b.medicine_fee) || 0);
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="py-3 px-4 font-mono text-xs text-[#475569] tabular-nums">${escapeHtml(b.bill_id)}</td>
+                        <td class="py-3 px-4 font-medium text-[#0F172A]">${escapeHtml(p ? p.name : b.patient_id)}</td>
+                        <td class="py-3 px-4 text-xs text-[#475569] tabular-nums">${escapeHtml(b.date)}</td>
+                        <td class="py-3 px-4 text-xs tabular-nums text-[#475569]">${formatBDT(b.consultation_fee)}</td>
+                        <td class="py-3 px-4 text-xs tabular-nums text-[#475569]">${formatBDT(b.room_charge)}</td>
+                        <td class="py-3 px-4 text-xs tabular-nums text-[#475569]">${formatBDT(extra)}</td>
+                        <td class="py-3 px-4 font-semibold tabular-nums text-[#0F172A]">${formatBDT(b.total_amount)}</td>
+                        <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium badge-${b.status.toLowerCase()}">${escapeHtml(b.status)}</span></td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap text-xs">
+                          ${can('bill_status') ? `<button onclick="toggleBillStatus('${b.bill_id}')" class="font-medium text-[#475569] hover:text-[#0F172A] mr-3">${b.status==='Paid'?'Mark Unpaid':'Mark Paid'}</button>` : ''}
+                          <button onclick="openInvoiceModal('${b.bill_id}')" class="font-medium text-[#0F766E] hover:underline">Invoice</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') : `<tr><td colspan="9" class="py-12 text-center text-xs text-[#94A3B8]">${t('no_records')}</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openBillModal() {
+      const firstPt = db.patients[0];
+      const suggestedFee = getSuggestedConsultFee(firstPt?.patient_id);
+      openModal(t('generate_bill'), `
+        <form onsubmit="saveBill(event)" novalidate class="space-y-4">
+          <div>
+            <label class="block text-xs font-medium text-[#475569] mb-1">Select Patient *</label>
+            <select id="bl-patient" onchange="onBillPatientChange(this.value)" class="hms-input">
+              ${db.patients.map(p => `<option value="${p.patient_id}">${p.patient_id} — ${escapeHtml(p.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-[#475569] mb-1">Consultation Fee (৳)</label>
+              <input id="bl-consult" type="number" min="0" oninput="recalcBillTotal()" value="${suggestedFee}" class="hms-input tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#475569] mb-1">Room / Bed Charge (৳)</label>
+              <input id="bl-room" type="number" min="0" oninput="recalcBillTotal()" value="0" class="hms-input tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#475569] mb-1">Lab Test Fee (৳)</label>
+              <input id="bl-lab" type="number" min="0" oninput="recalcBillTotal()" value="0" class="hms-input tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#475569] mb-1">Medicine Fee (৳)</label>
+              <input id="bl-med" type="number" min="0" oninput="recalcBillTotal()" value="0" class="hms-input tabular-nums" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#475569] mb-1">Payment Status</label>
+            <select id="bl-status" class="hms-input">
+              <option value="Unpaid">Unpaid</option>
+              <option value="Paid">Paid</option>
+            </select>
+          </div>
+          <div class="p-3.5 rounded-lg bg-[#F0FDFA] border border-[#99F6E4] flex items-center justify-between">
+            <span class="text-xs font-semibold text-[#0F766E]">Auto-Calculated Total</span>
+            <span id="bl-live-total" class="text-lg font-semibold tabular-nums text-[#0F172A]">${formatBDT(suggestedFee)}</span>
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0]">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-lg border border-[#E2E8F0] text-xs font-medium text-[#475569]">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-[#0F766E] hover:bg-[#0D9488] text-white text-xs font-medium">Generate Invoice</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function getSuggestedConsultFee(patientId) {
+      const appt = db.appointments.find(a => a.patient_id === patientId);
+      if (appt) {
+        const doc = db.doctors.find(d => d.doctor_id === appt.doctor_id);
+        if (doc) return doc.fee;
+      }
+      return 1000;
+    }
+
+    function onBillPatientChange(patientId) {
+      document.getElementById('bl-consult').value = getSuggestedConsultFee(patientId);
+      recalcBillTotal();
+    }
+
+    function recalcBillTotal() {
+      const c = Number(document.getElementById('bl-consult')?.value) || 0;
+      const r = Number(document.getElementById('bl-room')?.value) || 0;
+      const l = Number(document.getElementById('bl-lab')?.value) || 0;
+      const m = Number(document.getElementById('bl-med')?.value) || 0;
+      const el = document.getElementById('bl-live-total');
+      if (el) el.textContent = formatBDT(c + r + l + m);
+    }
+
+    function saveBill(e) {
+      e.preventDefault();
+      const patient_id = document.getElementById('bl-patient').value;
+      const consultation_fee = Number(document.getElementById('bl-consult').value) || 0;
+      const room_charge = Number(document.getElementById('bl-room').value) || 0;
+      const lab_test_fee = Number(document.getElementById('bl-lab').value) || 0;
+      const medicine_fee = Number(document.getElementById('bl-med').value) || 0;
+      const status = document.getElementById('bl-status').value;
+      const total_amount = consultation_fee + room_charge + lab_test_fee + medicine_fee;
+
+      const maxNum = db.bills.reduce((m, x) => Math.max(m, parseInt(x.bill_id.split('-')[1] || '3000', 10)), 3000);
+      const bill_id = `BL-${maxNum + 1}`;
+      db.bills.unshift({ bill_id, patient_id, consultation_fee, room_charge, lab_test_fee, medicine_fee, total_amount, status, date: getTodayISO() });
+      saveDB();
+      logApi('POST', '/api/bills/generate', 201, `Generated ${bill_id} (${formatBDT(total_amount)})`);
+      closeModal();
+      showToast(`Invoice ${bill_id} generated (${formatBDT(total_amount)})`, 'success');
+      renderActiveView();
+      openInvoiceModal(bill_id);
+    }
+
+    function toggleBillStatus(billId) {
+      const idx = db.bills.findIndex(b => b.bill_id === billId);
+      if (idx === -1) return;
+      const next = db.bills[idx].status === 'Paid' ? 'Unpaid' : 'Paid';
+      db.bills[idx].status = next;
+      saveDB();
+      logApi('PATCH', `/api/bills/${billId}`, 200, `Payment status changed to ${next}`);
+      showToast(`Bill ${billId} marked ${next}`, 'success');
+      renderActiveView();
+    }
+
+    function openInvoiceModal(billId) {
+      const b = db.bills.find(x => x.bill_id === billId);
+      if (!b) return;
+      const p = db.patients.find(x => x.patient_id === b.patient_id);
+      document.getElementById('printable-invoice-area').innerHTML = `
+        <div class="space-y-6">
+          <div class="flex items-start justify-between border-b border-[#E2E8F0] pb-5">
+            <div>
+              <div class="flex items-center gap-2 text-[#0F766E] font-bold text-lg">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 6v12M6 12h12"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>
+                HMS Clinical Hospital
+              </div>
+              <div class="text-xs text-[#64748B] mt-1">House 22, Road 27, Dhanmondi, Dhaka-1209, Bangladesh</div>
+              <div class="text-xs text-[#64748B]">Hotline: +880 1700-000111 &middot; billing@hmsclinical.bd</div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs font-semibold uppercase tracking-wider text-[#64748B]">Invoice</div>
+              <div class="text-lg font-bold font-mono text-[#0F172A]">${escapeHtml(b.bill_id)}</div>
+              <div class="text-xs text-[#64748B] tabular-nums mt-0.5">Date: ${escapeHtml(b.date)}</div>
+              <span class="inline-block mt-2 px-3 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide badge-${b.status.toLowerCase()}">${escapeHtml(b.status)}</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4 text-xs">
+            <div class="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+              <div class="text-[#64748B] uppercase tracking-wider text-[10px] font-semibold mb-1">Billed To</div>
+              <div class="font-semibold text-sm text-[#0F172A]">${escapeHtml(p ? p.name : b.patient_id)}</div>
+              <div class="text-[#475569] mt-0.5 font-mono">${escapeHtml(b.patient_id)}</div>
+              ${p ? `<div class="text-[#475569] mt-0.5">${escapeHtml(p.phone)}</div><div class="text-[#64748B] mt-0.5">${escapeHtml(p.address)}</div>` : ''}
+            </div>
+            <div class="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex flex-col justify-between">
+              <div>
+                <div class="text-[#64748B] uppercase tracking-wider text-[10px] font-semibold mb-1">Payment Summary</div>
+                <div class="text-[#475569]">Currency: <span class="font-semibold text-[#0F172A]">Bangladeshi Taka (BDT ৳)</span></div>
+              </div>
+              <div class="text-[#64748B]">Verified via HMS Billing Module</div>
+            </div>
+          </div>
+
+          <table class="w-full text-sm border-collapse">
+            <thead>
+              <tr class="border-y border-[#E2E8F0] bg-[#F8FAFC] text-[11px] uppercase tracking-wider text-[#64748B]">
+                <th class="py-2.5 px-3 text-left">Description</th>
+                <th class="py-2.5 px-3 text-right">Amount (BDT)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#E2E8F0]">
+              <tr><td class="py-2.5 px-3 text-[#0F172A]">Doctor Consultation Fee</td><td class="py-2.5 px-3 text-right tabular-nums">${formatBDT(b.consultation_fee)}</td></tr>
+              <tr><td class="py-2.5 px-3 text-[#0F172A]">Room / Bed Charge</td><td class="py-2.5 px-3 text-right tabular-nums">${formatBDT(b.room_charge)}</td></tr>
+              <tr><td class="py-2.5 px-3 text-[#0F172A]">Laboratory &amp; Diagnostic Tests</td><td class="py-2.5 px-3 text-right tabular-nums">${formatBDT(b.lab_test_fee || 0)}</td></tr>
+              <tr><td class="py-2.5 px-3 text-[#0F172A]">Pharmacy &amp; Medicines</td><td class="py-2.5 px-3 text-right tabular-nums">${formatBDT(b.medicine_fee || 0)}</td></tr>
+            </tbody>
+            <tfoot>
+              <tr class="border-t-2 border-[#0F172A]">
+                <td class="py-3 px-3 font-semibold text-[#0F172A]">Grand Total</td>
+                <td class="py-3 px-3 text-right font-bold text-lg tabular-nums text-[#0F766E]">${formatBDT(b.total_amount)}</td>
+              </tr>
+            </tfoot>
+          </table>
+
+          <div class="pt-10 flex items-end justify-between text-xs text-[#64748B]">
+            <div>Thank you for choosing HMS Clinical Hospital.</div>
+            <div class="text-center border-t border-[#94A3B8] pt-1.5 w-44">Authorized Signature</div>
+          </div>
+        </div>
+      `;
+      document.getElementById('invoice-overlay').classList.remove('hidden');
+    }
+
+    function closeInvoiceModal() {
+      document.getElementById('invoice-overlay').classList.add('hidden');
+    }
+
+    /***********************************************************
+     * 14. ARCHITECTURE & TECHNICAL DOCUMENTATION VIEW
+     ***********************************************************/
+    function simulateEndpoint(method, path) {
+      const samples = {
+        '/api/auth/login': { status: 200, role: state.user.role, username: state.user.username, session: 'active', token: 'hms_jwt_demo_...' },
+        '/api/patients': { count: db.patients.length, sample: db.patients[0] },
+        '/api/doctors': { count: db.doctors.length, sample: db.doctors[0] },
+        '/api/appointments': { conflict_check: 'enabled', count: db.appointments.length, sample: db.appointments[0] },
+        '/api/appointments/:id': { status: 'Confirmed', updated_at: new Date().toISOString() },
+        '/api/bills/generate': { bill_id: 'BL-3099', currency: 'BDT', auto_total: true, printable: true }
+      };
+      logApi(method.split(' ')[0], path, 200, 'Simulated from API Reference');
+      openModal(`${method} ${path}`, `
+        <div class="text-xs text-[#64748B] mb-2">Simulated JSON Response (<span class="text-[#047857] font-semibold">200 OK</span>):</div>
+        <pre class="p-3.5 rounded-lg bg-[#0F172A] text-emerald-300 text-xs font-mono overflow-x-auto leading-relaxed">${escapeHtml(JSON.stringify(samples[path] || { ok: true }, null, 2))}</pre>
+      `);
+    }
+
+    function renderDocsView() {
+      const tables = [
+        { name: 'users', cols: ['user_id (PK)', 'username', 'password_hash', 'role (Admin/Doctor/Staff)'] },
+        { name: 'patients', cols: ['patient_id (PK)', 'name', 'age', 'gender', 'phone', 'address', 'blood_group'] },
+        { name: 'doctors', cols: ['doctor_id (PK)', 'name', 'specialization', 'phone', 'schedule', 'fee'] },
+        { name: 'appointments', cols: ['appointment_id (PK)', 'patient_id (FK)', 'doctor_id (FK)', 'date', 'time', 'status'] },
+        { name: 'bills', cols: ['bill_id (PK)', 'patient_id (FK)', 'consultation_fee', 'room_charge', 'total_amount', 'status'] }
+      ];
+
+      const apis = [
+        { method: 'POST', path: '/api/auth/login', desc: 'Verify credentials & create role-based session' },
+        { method: 'GET / POST', path: '/api/patients', desc: 'List patients and register new patient records' },
+        { method: 'GET / POST', path: '/api/doctors', desc: 'View doctor schedules and add new profiles' },
+        { method: 'POST', path: '/api/appointments', desc: 'Book appointment with real-time conflict check' },
+        { method: 'PATCH', path: '/api/appointments/:id', desc: 'Update status (Confirmed/Completed/Cancelled)' },
+        { method: 'POST', path: '/api/bills/generate', desc: 'Calculate fees and generate printable invoice' }
+      ];
+
+      const tests = [
+        { id: 'TC-01', scenario: 'Submit form with empty or invalid fields', expected: 'Display validation error & block submit' },
+        { id: 'TC-02', scenario: 'Wrong password or direct dashboard access', expected: 'Session guard redirects to login screen' },
+        { id: 'TC-03', scenario: 'Double-booking same doctor, date & time', expected: 'Conflict warning (409) & duplicate prevented' },
+        { id: 'TC-04', scenario: 'Update/delete patient or appointment', expected: 'Tables & dashboard KPIs recalculate live' },
+        { id: 'TC-05', scenario: 'Generate bill with consult & room charges', expected: 'Accurate total & print-ready A4 invoice' }
+      ];
+
+      document.getElementById('main-content').innerHTML = `
+        <div class="space-y-6 fade-in">
+          <!-- Top Actions -->
+          <div class="hms-card p-5 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="text-base font-semibold text-[#0F172A]">Hospital Management System (HMS) — Technical Documentation</h2>
+              <p class="text-xs text-[#64748B] mt-0.5">3-Tier Architecture, Relational Schema, REST APIs, QA Test Matrix &amp; Roadmap</p>
+            </div>
+            <button onclick="resetDemoData()" class="px-3.5 py-2 rounded-lg border border-[#E2E8F0] hover:bg-slate-50 text-xs font-medium text-[#475569] transition">${t('reset_demo_data')}</button>
+          </div>
+
+          <!-- 3-Tier Architecture -->
+          <div class="hms-card p-5">
+            <h3 class="text-sm font-semibold text-[#0F172A] mb-4">1. 3-Tier System Architecture</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-[#0F766E] mb-1">Tier 1 &middot; Presentation</div>
+                <div class="font-semibold text-sm text-[#0F172A] mb-1.5">Frontend Layer</div>
+                <p class="text-xs text-[#475569] leading-relaxed">Login screen, responsive dashboard, CRUD forms, search/filter bars, and printable invoice view built with HTML5, Tailwind CSS &amp; JavaScript.</p>
+              </div>
+              <div class="p-4 rounded-xl bg-[#F0FDFA] border border-[#99F6E4]">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-[#0F766E] mb-1">Tier 2 &middot; Application</div>
+                <div class="font-semibold text-sm text-[#0F172A] mb-1.5">Business Logic Layer</div>
+                <p class="text-xs text-[#475569] leading-relaxed">Input validation (TC-01), RBAC session guard (TC-02), appointment conflict check (TC-03), and automated fee calculation (TC-05).</p>
+              </div>
+              <div class="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-[#0F766E] mb-1">Tier 3 &middot; Data</div>
+                <div class="font-semibold text-sm text-[#0F172A] mb-1.5">Relational Database Layer</div>
+                <p class="text-xs text-[#475569] leading-relaxed">Structured relational tables (users, patients, doctors, appointments, bills) with PK/FK integrity. Persisted locally via localStorage in this demo.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Database Schema Explorer -->
+          <div class="hms-card p-5">
+            <h3 class="text-sm font-semibold text-[#0F172A] mb-4">2. Database Schema Explorer</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              ${tables.map(tbl => `
+                <div class="rounded-xl border border-[#E2E8F0] overflow-hidden">
+                  <div class="px-3.5 py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+                    <span class="font-mono text-xs font-semibold text-[#0F172A]">${tbl.name}</span>
+                    <span class="text-[10px] text-[#64748B] font-mono">TABLE</span>
+                  </div>
+                  <ul class="p-3 space-y-1.5 text-xs font-mono">
+                    ${tbl.cols.map(c => {
+                      const isPK = c.includes('(PK)');
+                      const isFK = c.includes('(FK)');
+                      return `<li class="flex items-center justify-between text-[#475569]"><span>${escapeHtml(c)}</span>${isPK?'<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">PK</span>':isFK?'<span class="text-[9px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200">FK</span>':''}</li>`;
+                    }).join('')}
+                  </ul>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- API Endpoints Reference -->
+          <div class="hms-card overflow-hidden">
+            <div class="px-5 py-4 border-b border-[#E2E8F0]">
+              <h3 class="text-sm font-semibold text-[#0F172A]">3. REST API Reference</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th class="py-3 px-5">Method</th>
+                    <th class="py-3 px-5">Endpoint</th>
+                    <th class="py-3 px-5">Description</th>
+                    <th class="py-3 px-5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#E2E8F0]">
+                  ${apis.map(a => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-3 px-5 font-mono font-semibold text-[#0F766E]">${escapeHtml(a.method)}</td>
+                      <td class="py-3 px-5 font-mono text-[#0F172A]">${escapeHtml(a.path)}</td>
+                      <td class="py-3 px-5 text-[#475569]">${escapeHtml(a.desc)}</td>
+                      <td class="py-3 px-5 text-right"><button onclick="simulateEndpoint('${a.method}','${a.path}')" class="px-2.5 py-1 rounded border border-[#E2E8F0] hover:border-[#0F766E] hover:text-[#0F766E] font-medium transition">Simulate</button></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- QA Test Matrix -->
+          <div class="hms-card overflow-hidden">
+            <div class="px-5 py-4 border-b border-[#E2E8F0]">
+              <h3 class="text-sm font-semibold text-[#0F172A]">4. QA Test Matrix (TC-01 to TC-05)</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th class="py-3 px-5">Test ID</th>
+                    <th class="py-3 px-5">Scenario</th>
+                    <th class="py-3 px-5">Expected Result</th>
+                    <th class="py-3 px-5 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#E2E8F0]">
+                  ${tests.map(tc => `
+                    <tr>
+                      <td class="py-3 px-5 font-mono font-semibold text-[#0F172A]">${tc.id}</td>
+                      <td class="py-3 px-5 text-[#475569]">${escapeHtml(tc.scenario)}</td>
+                      <td class="py-3 px-5 text-[#475569]">${escapeHtml(tc.expected)}</td>
+                      <td class="py-3 px-5 text-right"><span class="px-2 py-0.5 rounded-full text-[10px] font-medium badge-paid">Implemented</span></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Future Roadmap -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="hms-card p-5">
+              <h3 class="text-sm font-semibold text-[#0F172A] mb-3">Challenges &amp; Solutions</h3>
+              <ul class="space-y-2 text-xs text-[#475569] list-disc pl-4">
+                <li><strong>Database Relations:</strong> Resolved via strict PK/FK linking between Patients, Doctors, Appointments &amp; Bills.</li>
+                <li><strong>Double-Booking:</strong> Prevented with real-time conflict check on doctor, date &amp; time slot.</li>
+                <li><strong>Clean UI:</strong> Organized complex tables using search bars, status filters &amp; slide-over drawers.</li>
+              </ul>
+            </div>
+            <div class="hms-card p-5">
+              <h3 class="text-sm font-semibold text-[#0F172A] mb-3">Future Enhancements</h3>
+              <ul class="space-y-2 text-xs text-[#475569] list-disc pl-4">
+                <li>Online Payment Gateway integration (Mobile Banking &amp; Cards)</li>
+                <li>Automated SMS &amp; Email appointment reminders</li>
+                <li>Pharmacy inventory &amp; laboratory report download portal</li>
+                <li>Dedicated Android &amp; iOS mobile applications</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /***********************************************************
+     * 15. BOOTSTRAP ON LOAD
+     ***********************************************************/
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTranslations();
+      if (state.user) {
+        initAppShell();
+      } else {
+        document.getElementById('login-view').classList.remove('hidden');
+        document.getElementById('app-shell').classList.add('hidden');
+      }
+    });
+  </script>
+</body>
+</html>
